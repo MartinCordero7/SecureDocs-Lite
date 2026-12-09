@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Usuarios · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="section-header">
+    <h1>Usuarios</h1>
+    <a class="button" href="{{ url_for('users.create') }}">Crear usuario</a>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Listado de usuarios">
+    <table>
+      <thead><tr><th scope="col">Usuario</th><th scope="col">Departamento</th><th scope="col">Rol</th><th scope="col">Estado</th></tr></thead>
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td><a href="{{ url_for('users.detail', user_id=user.id) }}">{{ user.username }}</a></td>
+            <td>{{ user.department }}</td>
+            <td>{{ user.role_label }}</td>
+            <td>{{ 'Activa' if user.is_active else 'Inactiva' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

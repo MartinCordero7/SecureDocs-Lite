@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import field %}
+{% set heading = "Editar usuario" if user else "Crear usuario" %}
+{% block title %}{{ heading }} · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ heading }}</h1>
+  <form method="post">
+    {{ form.hidden_tag() }}
+    <div class="row">
+      <div class="col-sm-6">{{ field(form.username, 'off') }}</div>
+      <div class="col-sm-6">{{ field(form.email, 'off') }}</div>
+      <div class="col-sm-6">{{ field(form.department) }}</div>
+      <div class="col-sm-6">{{ field(form.role) }}</div>
+    </div>
+    <div class="check">{{ form.is_active() }} {{ form.is_active.label }}</div>
+    {% if not user %}
+      {{ field(form.password, 'new-password') }}
+      <p class="muted">De 15 a 128 caracteres. El usuario deberá cambiarla al completar MFA.</p>
+    {% endif %}
+    <div class="actions">
+      <button class="button" type="submit">Guardar</button>
+      <a href="{{ url_for('users.detail', user_id=user.id) if user else url_for('users.index') }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

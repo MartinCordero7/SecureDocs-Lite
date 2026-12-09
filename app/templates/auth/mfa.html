@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import cancel_login %}
+{% block title %}{{ heading }} · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ heading }}</h1>
+  {% if enrolling %}
+    <p>Escanea el QR con tu aplicación autenticadora y escribe el código que aparece en ella.</p>
+    <img class="qr" src="{{ url_for('auth.qr') }}" alt="Código QR de vinculación con tu autenticador" width="224" height="224">
+    <p class="muted">El QR es confidencial. Guárdalo únicamente en tu aplicación autenticadora.</p>
+  {% else %}
+    <p>Escribe el código de tu aplicación autenticadora para completar el acceso.</p>
+  {% endif %}
+  <form method="post">
+    {{ form.hidden_tag() }}
+    <div class="field">
+      {{ form.code.label }}
+      <input id="{{ form.code.id }}" name="{{ form.code.name }}" type="text" inputmode="numeric"
+             autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+    </div>
+    <button type="submit" class="button">{{ 'Confirmar vinculación' if enrolling else 'Verificar código' }}</button>
+  </form>
+  {{ cancel_login() }}
+</section>
+{% endblock %}

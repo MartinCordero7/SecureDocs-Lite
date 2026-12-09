@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.venv/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+instance/
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.key
+test-results.xml
+/pytest-auth-*/

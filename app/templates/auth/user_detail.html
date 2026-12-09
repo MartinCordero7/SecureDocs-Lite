@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ user.username }} · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <a href="{{ url_for('users.index') }}">Volver a usuarios</a>
+  <h1>{{ user.username }}</h1>
+  <dl class="details">
+    <dt>Correo electrónico</dt><dd>{{ user.email }}</dd>
+    <dt>Departamento</dt><dd>{{ user.department }}</dd>
+    <dt>Rol</dt><dd>{{ user.role_label }}</dd>
+    <dt>Estado</dt><dd>{{ 'Activa' if user.is_active else 'Inactiva' }}</dd>
+    <dt>MFA</dt><dd>{{ 'Configurado' if user.mfa_enabled else 'Por vincular' }}</dd>
+  </dl>
+  <div class="actions">
+    <a class="button" href="{{ url_for('users.edit', user_id=user.id) }}">Editar</a>
+    <a class="button secondary" href="{{ url_for('users.reset_password', user_id=user.id) }}">Restablecer contraseña</a>
+    <a class="button secondary" href="{{ url_for('users.reset_mfa', user_id=user.id) }}">Restablecer MFA</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,2 @@
+# Preserve the upstream digest of the vendored Bootstrap stylesheet.
+app/static/vendor/bootstrap/bootstrap.min.css -text

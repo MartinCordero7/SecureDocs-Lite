@@ -1,0 +1,21 @@
+{% macro field(input, autocomplete=None) %}
+  <div class="field">
+    {{ input.label }}
+    {% set attributes = {} %}
+    {% if autocomplete %}{% set attributes = {'autocomplete': autocomplete} %}{% endif %}
+    {% if input.errors %}{% set attributes = dict(attributes, **{'aria-invalid': 'true', 'aria-describedby': input.id ~ '-errors'}) %}{% endif %}
+    {{ input(**attributes) }}
+    {% if input.errors %}
+      <ul class="field-errors" id="{{ input.id }}-errors">
+        {% for error in input.errors %}<li>{{ error }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro cancel_login() %}
+  <form class="cancel" action="{{ url_for('auth.logout') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button secondary" type="submit">Cancelar inicio de sesión</button>
+  </form>
+{% endmacro %}

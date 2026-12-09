@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import field %}
+{% set heading = "Restablecer MFA" if reset_mfa else "Restablecer contraseña" %}
+{% block title %}{{ heading }} · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ heading }}</h1>
+  <p>Confirma el restablecimiento de <strong>{{ user.username }}</strong> y asigna una contraseña temporal de 15 a 128 caracteres. Se revocarán sus sesiones.</p>
+  {% if reset_mfa %}<p>La persona deberá vincular su aplicación autenticadora otra vez.</p>{% endif %}
+  <form method="post">
+    {{ form.hidden_tag() }}
+    {{ field(form.administrator_password, 'current-password') }}
+    <div class="field">
+      {{ form.code.label }}
+      <input id="{{ form.code.id }}" name="{{ form.code.name }}" inputmode="numeric"
+             pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code"
+             aria-describedby="reset-code-help" required>
+      <p class="muted" id="reset-code-help">Usa un código nuevo de tu autenticador. Si acabas de iniciar sesión, espera el siguiente.</p>
+    </div>
+    {{ field(form.password, 'new-password') }}
+    <div class="actions">
+      <button class="button" type="submit">Confirmar restablecimiento</button>
+      <a href="{{ url_for('users.detail', user_id=user.id) }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "auth/_fields.html" import field, cancel_login %}
+{% block title %}Cambia tu contraseña temporal · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Cambia tu contraseña temporal</h1>
+  <p>Elige una contraseña nueva de 15 a 128 caracteres para completar el inicio de sesión.</p>
+  <form method="post">
+    {{ form.hidden_tag() }}
+    {{ field(form.password, 'new-password') }}
+    {{ field(form.confirmation, 'new-password') }}
+    <button type="submit" class="button">Guardar e iniciar sesión</button>
+  </form>
+  {{ cancel_login() }}
+</section>
+{% endblock %}
