@@ -2,6 +2,28 @@
 
 Proyecto académico de Seguridad Informática. Este módulo cubre autenticación, MFA TOTP y gestión de usuarios y roles.
 
+## Desarrollo en equipo
+
+`main` conserva la implementación verificada de RF01–RF03 en el commit `3716bd4`. `dev` es la base para integrar los módulos del equipo. La rama `feature/auth-mfa` conserva la entrega original de autenticación.
+
+Para empezar, clona el repositorio y actualiza las referencias remotas.
+
+```powershell
+git clone https://github.com/MartinCordero7/SecureDocs-Lite.git
+Set-Location SecureDocs-Lite
+git fetch origin
+```
+
+Desde la raíz del repositorio, ejecuta el comando que corresponda a tu módulo.
+
+| Integrante | Módulo | Crear rama desde `origin/dev` |
+|---|---|---|
+| Persona 2 | Gestión documental y autorización | `git switch --no-track -c feature/documents-authz origin/dev` |
+| Persona 3 | Criptografía documental | `git switch --no-track -c feature/cryptography origin/dev` |
+| Persona 4 | HTTPS y auditoría | `git switch --no-track -c feature/https-audit origin/dev` |
+
+Con la rama creada, sigue la puesta en marcha local y ejecuta la suite antes de modificar el código. Cuando tengas un cambio propio probado y listo para revisión, publícalo con `git push -u origin HEAD` y abre un pull request con base `dev`. El equipo revisa el resultado integrado antes de promoverlo a `main`. Consulta los [contratos por módulo y archivos compartidos](docs/auth/integration.md#puntos-de-entrada-por-módulo).
+
 ## Puesta en marcha local
 
 Usa CPython 3.13. Desde la raíz del repositorio, en PowerShell, ejecuta:
