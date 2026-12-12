@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Auditoría · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Auditoría</h1>
+  {% if records.items %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Historial de auditoría">
+      <table>
+        <thead><tr>
+          <th scope="col">Fecha y hora (UTC)</th><th scope="col">Usuario</th>
+          <th scope="col">Acción</th><th scope="col">Recurso</th><th scope="col">Resultado</th>
+        </tr></thead>
+        <tbody>
+          {% for event in records.items %}
+            <tr>
+              <td>{{ event.timestamp_utc.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+              <td>{{ event.actor_username or 'Sin identificar' }}</td>
+              <td>{{ event.action }}</td><td>{{ event.resource }}</td>
+              <td>{{ 'Éxito' if event.result == 'SUCCESS' else 'Fallo' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if records.pages > 1 %}
+      <nav aria-label="Páginas del historial">
+        {% if records.has_prev %}<a href="{{ url_for('audit.index', page=records.prev_num) }}">Anterior</a>{% endif %}
+        Página {{ records.page }} de {{ records.pages }}
+        {% if records.has_next %}<a href="{{ url_for('audit.index', page=records.next_num) }}">Siguiente</a>{% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p>Todavía no hay eventos registrados.</p>
+  {% endif %}
+</section>
+{% endblock %}

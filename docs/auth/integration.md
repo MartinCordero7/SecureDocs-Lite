@@ -115,7 +115,19 @@ Para la futura pantalla de consulta de auditoría, usa `@roles_required(Role.ADM
 | `USER_ACTIVATED`, `USER_DEACTIVATED`, `ROLE_CHANGED` | Transiciones guardadas de estado y rol |
 | `ACCESS_DENIED` | Rechazo de un guard de acceso, CSRF, QR restringido o revalidación administrativa rechazada por contraseña o límite |
 
-El adaptador se invoca después de confirmar las mutaciones. Si no hay callable, se omite la emisión. Si falla, la aplicación registra el nombre de la acción y mantiene la operación ya confirmada. El contrato de pruebas usa `list.append` para inspeccionar eventos. Está pendiente acordar persistencia, reintentos y auditoría durable con la Persona 4. El módulo deja RF10 pendiente. Los eventos excluyen contraseñas, códigos, secretos TOTP, claves, cabeceras y referencias de sesión.
+Por defecto, `create_app()` guarda cada evento en la tabla SQLite `audit_events`. En una instalación existente, ejecuta `.venv\Scripts\python.exe -m flask --app app init-db` y reinicia el servidor para cargar el receptor. La tabla conserva el ID y el nombre del usuario en el momento de la operación y la fecha en UTC. Las pruebas pueden inyectar otro receptor. Si SQLite rechaza la escritura, se registra el fallo del receptor en el log de Flask. La operación original permanece confirmada y el evento no se reintenta automáticamente.
+
+**Integración para Moises y Ricardo.** Importa `Action`, `Result` y `emit` de `app.auth.audit`. Usa la identidad obtenida con `get_identity()` y un recurso como `documents/42`. Emite una sola vez por operación, después de cerrar la transacción documental. Para una descarga autorizada, registra el evento al preparar correctamente la respuesta. Para una denegación por documento o departamento, emite el evento antes de devolver el 403. Los rechazos del decorador de rol ya generan su propio evento.
+
+```python
+# Tras guardar una carga. Para descarga o firma usa DOCUMENT_DOWNLOAD o DOCUMENT_SIGN.
+emit(Action.DOCUMENT_UPLOAD, f"documents/{document.id}", actor=actor)
+
+# En la rama que deniega acceso a un documento.
+emit(Action.ACCESS_DENIED, f"documents/{document.id}", actor=actor, result=Result.FAILURE)
+```
+
+El recurso debe ser un identificador interno. Los eventos excluyen contenido documental, contraseñas, códigos TOTP, claves y cookies.
 
 ## Rutas
 
