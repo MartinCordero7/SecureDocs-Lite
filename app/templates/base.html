@@ -15,6 +15,7 @@
         <div class="nav-actions">
           {% if current_user.role == 'ADMIN' %}
             <a href="{{ url_for('users.index') }}">Usuarios</a>
+            <a href="{{ url_for('audit.index') }}">Auditoría</a>
           {% endif %}
           <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

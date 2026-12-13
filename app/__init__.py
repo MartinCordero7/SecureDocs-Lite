@@ -9,9 +9,10 @@ from sqlalchemy import event
 from werkzeug.security import generate_password_hash
 
 from .extensions import csrf, db, login_manager
+from .audit import audit, persist_event
 
 
-def create_app(test_config=None, *, audit_sink=None):
+def create_app(test_config=None, *, audit_sink=persist_event):
     from .auth import init_auth
     from .auth.decorators import fully_authenticated
 
@@ -72,6 +73,7 @@ def create_app(test_config=None, *, audit_sink=None):
         secrets.token_urlsafe(32), app.config["PASSWORD_HASH_METHOD"],
     )
     init_auth(app, audit_sink)
+    app.register_blueprint(audit)
 
     @app.get("/")
     @fully_authenticated

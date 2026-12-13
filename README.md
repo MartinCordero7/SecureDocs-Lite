@@ -1,6 +1,8 @@
 # SecureDocs Lite
 
-Proyecto académico de Seguridad Informática. Este módulo cubre autenticación, MFA TOTP y gestión de usuarios y roles.
+Aplicación académica de gestión documental segura. En la rama `feature/https-audit` se pueden demostrar el inicio de sesión con MFA TOTP, la administración de usuarios y roles, el acceso por HTTPS y la consulta del historial de auditoría. La carga, descarga y firma de documentos están pendientes de integración.
+
+[Arquitectura del sistema](docs/arquitectura.md) · [P10: captura TLS](docs/https/P10.md) · [P11: auditoría](docs/audit/P11.md)
 
 ## Desarrollo en equipo
 
@@ -37,23 +39,47 @@ Si tienes Python en el PATH pero careces de `py`, usa `python -m venv .venv`. En
 
 Con uv en Windows, también puedes usar `uv venv .venv --python 3.13` y `uv pip sync requirements-test.txt --python .venv/Scripts/python.exe --require-hashes`.
 
-En una instalación nueva, genera `.env` con dos claves independientes. El comando escribe directamente en el archivo y se detiene si ya existe. Usa la cookie sin `Secure` únicamente para esta demostración HTTP local.
+En una instalación nueva de esta rama, genera `.env` con dos claves independientes y activa la cookie segura para HTTPS. El comando se detiene si el archivo ya existe. Si retomas un clon configurado, conserva sus claves, comprueba que `SECUREDOCS_SECURE_COOKIE=1` y ejecuta `init-db` para crear las tablas que falten.
 
 ```powershell
-.venv\Scripts\python.exe -c "from pathlib import Path; from secrets import token_urlsafe; from cryptography.fernet import Fernet; Path('.env').open('x', encoding='utf-8').write(f'SECUREDOCS_SECRET_KEY={token_urlsafe(48)}\nSECUREDOCS_TOTP_KEY={Fernet.generate_key().decode()}\nSECUREDOCS_SECURE_COOKIE=0\n')"
+.venv\Scripts\python.exe -c "from pathlib import Path; from secrets import token_urlsafe; from cryptography.fernet import Fernet; Path('.env').open('x', encoding='utf-8').write(f'SECUREDOCS_SECRET_KEY={token_urlsafe(48)}\nSECUREDOCS_TOTP_KEY={Fernet.generate_key().decode()}\nSECUREDOCS_SECURE_COOKIE=1\n')"
 .venv\Scripts\python.exe -m flask --app app init-db
-.venv\Scripts\python.exe -m flask --app app create-admin
-.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1
 ```
 
-Abre `http://127.0.0.1:5000/`. El asistente del administrador solicita usuario, correo, departamento y una contraseña de 15 a 128 caracteres con entrada oculta y confirmación. Solo funciona con una base sin usuarios. Usa un correo ficticio como `admin@example.com` y vincula un autenticador al ingresar.
+Si la base todavía no tiene usuarios, ejecuta `.venv\Scripts\python.exe -m flask --app app create-admin`. El asistente solicita usuario, correo ficticio, departamento y una contraseña de 15 a 128 caracteres. Al ingresar por primera vez, vincula el autenticador mediante el QR.
 
 El archivo por defecto es `instance/securedocs.sqlite3`. `SECUREDOCS_DATABASE` permite seleccionar otro nombre de archivo para una demo aislada. Conserva las claves de forma privada y estable entre arranques. En el entorno HTTPS, usa `SECUREDOCS_SECURE_COOKIE=1` e inyecta los secretos desde el entorno del servidor.
+
+## HTTPS local para el parcial
+
+Con la base inicializada, configura `SECUREDOCS_SECURE_COOKIE=1` en `.env`. Desde la raíz del clon, genera un certificado autofirmado de desarrollo con OpenSSL 3. Ejecuta este bloque una sola vez por equipo local. La carpeta `instance` está excluida de Git.
+
+```powershell
+New-Item -ItemType Directory -Force instance/tls | Out-Null
+if ((Test-Path instance/tls/localhost.key) -or (Test-Path instance/tls/localhost.pem)) {
+    throw 'Ya hay material TLS en instance/tls. Comprueba si puedes reutilizarlo.'
+}
+openssl req -x509 -newkey rsa:3072 -sha256 -noenc -days 90 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -addext 'basicConstraints=critical,CA:FALSE' -addext 'extendedKeyUsage=serverAuth' -keyout instance/tls/localhost.key -out instance/tls/localhost.pem
+```
+
+En cada sesión, inicia Flask con el certificado y la clave:
+
+```powershell
+.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5443 --cert instance/tls/localhost.pem --key instance/tls/localhost.key
+```
+
+Abre [SecureDocs local](https://localhost:5443/). El navegador puede pedir confirmación porque el certificado es autofirmado. Para verificar el formulario desde otra terminal con confianza explícita en ese certificado, ejecuta:
+
+```powershell
+.venv\Scripts\python.exe -c "import ssl, urllib.request; ctx = ssl.create_default_context(cafile='instance/tls/localhost.pem'); print(urllib.request.urlopen('https://localhost:5443/auth/login', context=ctx).status)"
+```
+
+El resultado esperado es `200`. Con el servidor activo, inicia sesión con MFA y selecciona **Auditoría** en el menú de administrador. La [consulta local](https://localhost:5443/admin/audit) muestra primero los eventos más recientes, con fecha y hora UTC, usuario, acción, recurso y resultado. Al terminar la demostración, detén el servidor con Ctrl+C en la terminal que lo ejecuta.
 
 ## Pruebas
 
 ```powershell
-.venv\Scripts\python.exe -m pytest -ra tests/auth --junitxml=test-results.xml
+.venv\Scripts\python.exe -m pytest -ra tests --junitxml=test-results.xml
 ```
 
 En una terminal administrada que deniegue acceso al directorio temporal de pytest, puedes ejecutar con un directorio exclusivo por corrida:
@@ -61,10 +87,15 @@ En una terminal administrada que deniegue acceso al directorio temporal de pytes
 ```powershell
 New-Item -ItemType Directory -Force -Path instance | Out-Null
 $authTestDir = Join-Path 'instance' ('pytest-' + [guid]::NewGuid().ToString('N'))
-.venv\Scripts\python.exe -m pytest -ra tests/auth --basetemp $authTestDir --junitxml=test-results.xml
+.venv\Scripts\python.exe -m pytest -ra tests --basetemp $authTestDir --junitxml=test-results.xml
 ```
 
 ## Documentación
+
+| Prueba del parcial | Cómo demostrarla |
+|---|---|
+| P10 · HTTPS | Abre la [captura en Wireshark](docs/https/evidencias/P10-localhost.pcapng). Localiza el saludo del cliente en el paquete 4 y la selección de TLS 1.3 en el paquete 6. El [informe de P10](docs/https/P10.md) explica cómo repetir la captura. |
+| P11 · Auditoría | Completa un inicio de sesión como empleado e intenta abrir la lista de usuarios. Desde una sesión de administrador, localiza ambas operaciones en Auditoría. El [informe de P11](docs/audit/P11.md) incluye los resultados y el comando para repetir la prueba. |
 
 - [Implementación y controles](docs/auth/implementation.md)
 - [Contratos de integración](docs/auth/integration.md)
