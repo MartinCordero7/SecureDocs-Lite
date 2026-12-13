@@ -1,5 +1,27 @@
 # Contratos de integración del módulo de autenticación
 
+## Puntos de entrada por módulo
+
+| Integrante | Entradas compartidas | Uso en su módulo |
+|---|---|---|
+| Persona 2 · Documentos y autorización | `app/auth/decorators.py` con `fully_authenticated`, `roles_required()` y `get_identity()`. `app/auth/models.py` con `User` y `Role`. `app/extensions.py` con `db`. | Registra el blueprint documental en la fábrica. Usa `users.id` para las referencias persistentes al usuario y toma `id`, `role`, `department`, `is_active` y `mfa_complete` de la identidad del servidor. Evalúa la política de cada documento en su propio módulo. |
+| Persona 3 · Criptografía | `get_identity()`, `fully_authenticated` y `roles_required()` en `app/auth/decorators.py`, más el identificador `User.id` de `app/auth/models.py`. | La vista que autoriza una operación entrega al servicio criptográfico el `id` verificado del actor o firmante. Puede usar `username` y `role.value` para mostrar o registrar la operación. Coordina con la Persona 2 la autorización y la persistencia documental. |
+| Persona 4 · HTTPS y auditoría | `create_app(audit_sink=...)` en `app/__init__.py`. `AuditSink`, `AuditEvent`, `Action` y `Result` en `app/auth/audit.py`. `roles_required(Role.ADMIN)` para la consulta de auditoría. | Conecta el receptor con la persistencia de auditoría, acepta actores anónimos y conserva las fechas en UTC. Configura cookies seguras y el proxy de confianza con las variables de entorno de la instancia. |
+
+Para clonar, instalar y crear la rama de cada integrante, consulta el [README de desarrollo](../../README.md#desarrollo-en-equipo).
+
+## Archivos compartidos que requieren coordinación
+
+| Archivo o área | Acuerdo de integración |
+|---|---|
+| `app/__init__.py` | Coordinar el registro de blueprints e importación de modelos, la conexión de auditoría y la configuración del proxy. Cada módulo mantiene sus rutas en su propio blueprint. |
+| `app/extensions.py`, `app/auth/models.py` y comando `init-db` | Compartir la instancia `db`, mantener estable la referencia a `users.id` y acordar cómo incorporar modelos nuevos. `init-db` crea tablas ausentes. Un cambio de esquema existente requiere un plan de migración. |
+| `app/auth/decorators.py` y `app/auth/audit.py` | Coordinar los cambios de firma, roles, atributos y eventos antes de integrar los consumidores. Mantener los contratos que usan las pruebas de autenticación. |
+| `app/templates/base.html` y recursos estáticos comunes | Acordar navegación, bloques Jinja y nombres de recursos si hay cambios compartidos. Las plantillas específicas pueden vivir en el directorio de cada módulo. |
+| `requirements.in`, `requirements-test.in` y sus `.txt` | Acordar cambios de dependencias y regenerar los archivos con hashes desde las entradas actualizadas de `dev`. |
+| `.env.example`, `.gitignore` y configuración de ejecución | Acordar nombres de variables, rutas locales, secretos de cada módulo y configuración de cookies HTTPS. El ejemplo contiene valores de configuración y los secretos se generan por instancia. |
+| `README.md`, `docs/auth/integration.md` y pruebas de integración | Mantener los comandos de instalación y las interfaces sincronizados cuando una integración cambie el arranque o los contratos. |
+
 ## Identidad para gestión documental y criptografía
 
 Usa el mismo proceso Flask y registra los blueprints de tu módulo en `app.create_app`. Para persistencia dentro del monolito, importa el ORM desde `app.extensions.db`. Para una referencia a la persona propietaria o firmante, usa el ID entero de `users.id`.
