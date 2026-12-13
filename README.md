@@ -1,6 +1,12 @@
 # SecureDocs Lite
 
-Proyecto académico de Seguridad Informática. Este módulo cubre autenticación, MFA TOTP y gestión de usuarios y roles.
+Proyecto académico de Seguridad Informática. Incluye autenticación, MFA TOTP, gestión de usuarios y el módulo de criptografía y firma digital de Persona 3.
+
+## Criptografía y firma digital — Persona 3
+
+En mi parte implementé AES-256-GCM, SHA-256, claves RSA-3072 protegidas, firma RSA-PSS y una interfaz funcional en `/crypto`, con pruebas P04–P07. Organicé mi trabajo en la rama `feature/cryptography`, basada en `dev`. Dejé la [entrega y guía de inicio](docs/crypto/README.md), el [informe técnico](docs/crypto/implementation.md), los [contratos de integración](docs/crypto/integration.md) y las [evidencias](docs/crypto/test-results.md).
+
+Después de instalar las dependencias, ejecuta `.venv\Scripts\python.exe scripts/configure_crypto.py` para preparar la clave maestra independiente sin mostrar secretos. El script conserva las claves ya configuradas. Ejecuta después `flask init-db` usando el intérprete de `.venv`. El flujo de demostración usa TXT ficticios de hasta 10 MiB; la integración documental definitiva se coordina con Persona 2.
 
 ## Desarrollo en equipo
 

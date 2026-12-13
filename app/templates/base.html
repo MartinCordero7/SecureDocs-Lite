@@ -13,6 +13,7 @@
       <a class="brand" href="{{ url_for('home') }}">SecureDocs Lite</a>
       {% if current_user.is_authenticated %}
         <div class="nav-actions">
+          <a href="{{ url_for('crypto.index') }}">Documentos y firmas</a>
           {% if current_user.role == 'ADMIN' %}
             <a href="{{ url_for('users.index') }}">Usuarios</a>
           {% endif %}

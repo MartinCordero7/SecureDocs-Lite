@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Protección documental · SecureDocs Lite{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Protección documental</h1>
+  <p>Cifra documentos ficticios, comprueba su integridad y verifica sus firmas digitales.</p>
+  {% if current_user.role == 'EMPLOYEE' %}<p><a class="button" href="{{ url_for('crypto.upload') }}">Cargar documento TXT</a></p>{% endif %}
+  {% if current_user.role == 'MANAGER' %}<p><a class="button" href="{{ url_for('crypto.keys') }}">Mis claves de firma</a></p>{% endif %}
+  {% if current_user.role == 'ADMIN' %}<p>El rol administrador no concede acceso automático al contenido documental.</p>{% endif %}
+  <h2>Documentos autorizados</h2>
+  <p>Se muestran hasta 100 documentos recientes.</p>
+  <ul>{% for document in documents %}
+    <li><a href="{{ url_for('crypto.detail', document_id=document.id) }}">{{ document.filename }}</a> — {{ document.classification }}</li>
+    {% else %}<li>No tienes documentos autorizados.</li>{% endfor %}</ul>
+</section>
+{% endblock %}
