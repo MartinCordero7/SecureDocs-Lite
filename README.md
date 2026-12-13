@@ -1,8 +1,14 @@
 # SecureDocs Lite
 
-Aplicación académica de gestión documental segura. En la rama `feature/https-audit` se pueden demostrar el inicio de sesión con MFA TOTP, la administración de usuarios y roles, el acceso por HTTPS y la consulta del historial de auditoría. La carga, descarga y firma de documentos están pendientes de integración.
+Aplicación académica de gestión documental segura. En la rama `feature/https-audit` se pueden demostrar el inicio de sesión con MFA TOTP, la administración de usuarios y roles, el acceso por HTTPS y la consulta del historial de auditoría. Esta integración incorpora el flujo de carga, descarga y firma de Ricardo.
 
 [Arquitectura del sistema](docs/arquitectura.md) · [P10: captura TLS](docs/https/P10.md) · [P11: auditoría](docs/audit/P11.md)
+
+## Criptografía y firma digital — Persona 3
+
+En mi parte implementé AES-256-GCM, SHA-256, claves RSA-3072 protegidas, firma RSA-PSS y una interfaz funcional en `/crypto`, con pruebas P04–P07. Organicé mi trabajo en la rama `feature/cryptography`, basada en `dev`. Dejé la [entrega y guía de inicio](docs/crypto/README.md), el [informe técnico](docs/crypto/implementation.md), los [contratos de integración](docs/crypto/integration.md) y las [evidencias](docs/crypto/test-results.md).
+
+Después de instalar las dependencias, ejecuta `.venv\Scripts\python.exe scripts/configure_crypto.py` para preparar la clave maestra independiente sin mostrar secretos. El script conserva las claves ya configuradas. Ejecuta después `flask init-db` usando el intérprete de `.venv`. El flujo de demostración usa TXT ficticios de hasta 10 MiB; la integración documental definitiva se coordina con Persona 2.
 
 ## Desarrollo en equipo
 

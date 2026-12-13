@@ -1,0 +1,4 @@
+SecureDocs Lite - documento ficticio
+Departamento: Operaciones
+Solicitud de compra de material de oficina por USD 900.
+Este archivo se utiliza exclusivamente para demostrar P04, P05, P06 y P07.
