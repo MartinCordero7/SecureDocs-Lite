@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-13T19:42:30.077467-05:00",
+  "python": "3.14.7",
+  "platform": "Windows",
+  "scope": "SQLite nueva y HTTPS local; no constituye una captura Wireshark P10",
+  "openssl": "OpenSSL 4.1.0 23 Oct 2026 (Library: OpenSSL 4.1.0 23 Oct 2026)",
+  "database": {
+    "tables": [
+      "audit_events",
+      "auth_attempt_buckets",
+      "auth_challenges",
+      "auth_sessions",
+      "crypto_documents",
+      "crypto_signatures",
+      "crypto_signing_keys",
+      "document_read_grants",
+      "users"
+    ],
+    "table_count": 9,
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "init_db_executions": 2
+  },
+  "https": {
+    "certificate_verified": true,
+    "tls_version": "TLSv1.3",
+    "request": "GET /auth/login",
+    "http_status": 200,
+    "login_form_present": true,
+    "secure_cookie_enabled": true
+  }
+}

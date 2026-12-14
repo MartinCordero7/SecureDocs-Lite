@@ -15,6 +15,8 @@ from .audit import audit, persist_event
 def create_app(test_config=None, *, audit_sink=persist_event):
     from .auth import init_auth
     from .auth.decorators import fully_authenticated
+    from .crypto.upload_policy import (DEFAULT_EXTENSIONS, MAX_DOCUMENT_BYTES,
+                                       UPLOAD_OVERHEAD_BYTES, configure_upload_policy)
 
     app = Flask(__name__)
     from .crypto.request import ProtectedUploadRequest
@@ -33,6 +35,9 @@ def create_app(test_config=None, *, audit_sink=persist_event):
         SESSION_COOKIE_SECURE=os.getenv("SECUREDOCS_SECURE_COOKIE", "1") != "0",
         WTF_CSRF_TIME_LIMIT=900,
         PASSWORD_HASH_METHOD="scrypt:131072:8:1",
+        DOCUMENT_MAX_BYTES=os.getenv("SECUREDOCS_DOCUMENT_MAX_BYTES", MAX_DOCUMENT_BYTES),
+        DOCUMENT_ALLOWED_EXTENSIONS=os.getenv("SECUREDOCS_DOCUMENT_ALLOWED_EXTENSIONS",
+                                             DEFAULT_EXTENSIONS),
         AUTH_CLOCK=time.time,
         AUTH_PENDING_SECONDS=300,
         AUTH_SESSION_SECONDS=8 * 60 * 60,
@@ -46,6 +51,7 @@ def create_app(test_config=None, *, audit_sink=persist_event):
     )
     if test_config is not None:
         app.config.update(test_config)
+    configure_upload_policy(app.config)
     if len(app.config["SECRET_KEY"] or "") < 32:
         raise RuntimeError("Configura SECUREDOCS_SECRET_KEY con al menos 32 caracteres aleatorios.")
     try:
@@ -70,18 +76,21 @@ def create_app(test_config=None, *, audit_sink=persist_event):
         if request.blueprint in {"auth", "users"}:
             request.max_content_length = 64 * 1024
         elif request.blueprint == "crypto":
-            from .crypto.services import MAX_DOCUMENT_BYTES
             # Must run before CSRF parses multipart uploads.
-            request.max_content_length = MAX_DOCUMENT_BYTES + 64 * 1024
+            document_upload = request.endpoint == "crypto.upload" and request.method == "POST"
+            limit = app.config["DOCUMENT_MAX_BYTES"] if document_upload else MAX_DOCUMENT_BYTES
+            request.max_content_length = limit + UPLOAD_OVERHEAD_BYTES
+            if document_upload:
+                request.max_form_parts = 8
 
     csrf.init_app(app)
     app.extensions["auth_dummy_hash"] = generate_password_hash(
         secrets.token_urlsafe(32), app.config["PASSWORD_HASH_METHOD"],
     )
     init_auth(app, audit_sink)
-    app.register_blueprint(audit)
     from .crypto import init_crypto
     init_crypto(app)
+    app.register_blueprint(audit)
 
     @app.get("/")
     @fully_authenticated

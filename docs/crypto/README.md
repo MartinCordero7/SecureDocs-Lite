@@ -1,6 +1,6 @@
 # Entrega de Persona 3: criptografía y firma digital
 
-En mi parte implementé RF05, RF06 y RF07 y validé P04–P07 dentro de la aplicación Flask con la autenticación y el MFA existentes. Desarrollé una pantalla de documentos TXT ficticios para demostrar el recorrido completo mientras coordino la integración con la gestión documental definitiva de la Persona 2.
+En mi parte implementé RF05, RF06 y RF07 y validé P04–P07 dentro de la aplicación Flask con la autenticación y el MFA existentes. Posteriormente integré el trabajo documental entregado por Moisés y la base de criptografía/auditoría del equipo. El flujo admite TXT/PDF ficticios y utiliza una política común de permisos, con concesión y revocación de lectura. El [informe de integración vigente](../integracion/estado.md) documenta la incorporación y sus límites.
 
 ## Estado de mi parte
 
@@ -13,10 +13,11 @@ En mi parte implementé RF05, RF06 y RF07 y validé P04–P07 dentro de la aplic
 | Interfaz de firma y verificación | Implementada en `/crypto` |
 | P04, P05, P06 y P07 | Aprobadas, con registros técnicos reproducibles |
 | Informe de mecanismos y evidencias | Incluido en esta carpeta |
-| Integración con el modelo documental definitivo | Pendiente de coordinación y validación con la Persona 2 |
-| Validación conjunta con HTTPS y auditoría persistente | Pendiente de integración con la Persona 4 |
+| Integración con gestión documental de Moisés | Incorporada en `feature/documents-authz` y sometida a las pruebas conjuntas |
+| Auditoría persistente de Ariel | Integrada mediante el receptor existente y eventos compatibles |
+| HTTPS | Configuración de Ariel conservada; nueva captura Wireshark pendiente de validación grupal |
 
-Mi módulo está listo para revisión e integración. Todavía no considero cerrada la entrega grupal: debo integrar el modelo documental definitivo y repetir la validación en el sistema conjunto.
+Mi módulo y la gestión documental están conectados en la rama de documentos. La aprobación del resultado conjunto, su fusión a `dev` y la demostración grupal siguen siendo pasos del equipo. Los informes iniciales de esta carpeta conservan el contexto de mi primera entrega; para el estado actual uso el informe de integración.
 
 | Entregable | Ubicación |
 |---|---|

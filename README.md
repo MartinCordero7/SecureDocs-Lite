@@ -1,18 +1,20 @@
 # SecureDocs Lite
 
-Aplicación académica de gestión documental segura. En la rama `feature/https-audit` se pueden demostrar el inicio de sesión con MFA TOTP, la administración de usuarios y roles, el acceso por HTTPS y la consulta del historial de auditoría. Esta integración incorpora el flujo de carga, descarga y firma de Ricardo.
+Aplicación académica de gestión documental segura: autenticación con MFA TOTP, gestión de usuarios, criptografía documental y auditoría persistente. El módulo documental usa una política configurable de archivos ficticios, control por roles y departamento, y concesiones explícitas de lectura.
 
-[Arquitectura del sistema](docs/arquitectura.md) · [P10: captura TLS](docs/https/P10.md) · [P11: auditoría](docs/audit/P11.md)
+[Persona 2: matriz, diseño, demostración y evidencias](docs/documents/persona2.md).
 
 ## Criptografía y firma digital — Persona 3
 
 En mi parte implementé AES-256-GCM, SHA-256, claves RSA-3072 protegidas, firma RSA-PSS y una interfaz funcional en `/crypto`, con pruebas P04–P07. Organicé mi trabajo en la rama `feature/cryptography`, basada en `dev`. Dejé la [entrega y guía de inicio](docs/crypto/README.md), el [informe técnico](docs/crypto/implementation.md), los [contratos de integración](docs/crypto/integration.md) y las [evidencias](docs/crypto/test-results.md).
 
-Después de instalar las dependencias, ejecuta `.venv\Scripts\python.exe scripts/configure_crypto.py` para preparar la clave maestra independiente sin mostrar secretos. El script conserva las claves ya configuradas. Ejecuta después `flask init-db` usando el intérprete de `.venv`. El flujo de demostración usa TXT ficticios de hasta 10 MiB; la integración documental definitiva se coordina con Persona 2.
+Después de instalar las dependencias, ejecuta `.venv\Scripts\python.exe scripts/configure_crypto.py` para preparar la clave maestra independiente sin mostrar secretos. El script conserva las claves ya configuradas. Ejecuta después `flask init-db` usando el intérprete de `.venv`. La demostración original usaba TXT ficticios. Consulta la [política de carga documental de fase 3](docs/documents/upload-policy.md) para los formatos, los límites y la actualización de una base existente.
+
+[Arquitectura del sistema](docs/arquitectura.md) · [P10: captura TLS](docs/https/P10.md) · [P11: auditoría](docs/audit/P11.md)
 
 ## Desarrollo en equipo
 
-`main` conserva la implementación verificada de RF01–RF03 en el commit `3716bd4`. `dev` es la base para integrar los módulos del equipo. La rama `feature/auth-mfa` conserva la entrega original de autenticación.
+`dev` es el destino de integración del equipo. La rama `integracion/criptografia-auditoria` reúne autenticación, criptografía y auditoría. Incorporé el trabajo documental que Moisés entregó en ZIP sobre esa base (`ab4812c`), en `feature/documents-authz`, sin modificar directamente `dev` ni `main`. El estado y la validación de esta incorporación están en el [informe de integración](docs/integracion/estado.md).
 
 Para empezar, clona el repositorio y actualiza las referencias remotas.
 
@@ -22,13 +24,14 @@ Set-Location SecureDocs-Lite
 git fetch origin
 ```
 
-Desde la raíz del repositorio, ejecuta el comando que corresponda a tu módulo.
+El trabajo está distribuido así:
 
-| Integrante | Módulo | Crear rama desde `origin/dev` |
+| Integrante | Módulo | Rama de trabajo |
 |---|---|---|
-| Persona 2 | Gestión documental y autorización | `git switch --no-track -c feature/documents-authz origin/dev` |
-| Persona 3 | Criptografía documental | `git switch --no-track -c feature/cryptography origin/dev` |
-| Persona 4 | HTTPS y auditoría | `git switch --no-track -c feature/https-audit origin/dev` |
+| Martín (Persona 1) | Autenticación, MFA y usuarios | `feature/auth-mfa` |
+| Moisés (Persona 2) | Gestión documental y autorización; incorporación realizada por Ricardo | `feature/documents-authz` |
+| Ricardo (Persona 3) | Criptografía y firma digital | `feature/cryptography` |
+| Ariel (Persona 4) | HTTPS y auditoría | `feature/https-audit` |
 
 Con la rama creada, sigue la puesta en marcha local y ejecuta la suite antes de modificar el código. Cuando tengas un cambio propio probado y listo para revisión, publícalo con `git push -u origin HEAD` y abre un pull request con base `dev`. El equipo revisa el resultado integrado antes de promoverlo a `main`. Consulta los [contratos por módulo y archivos compartidos](docs/auth/integration.md#puntos-de-entrada-por-módulo).
 
@@ -45,16 +48,18 @@ Si tienes Python en el PATH pero careces de `py`, usa `python -m venv .venv`. En
 
 Con uv en Windows, también puedes usar `uv venv .venv --python 3.13` y `uv pip sync requirements-test.txt --python .venv/Scripts/python.exe --require-hashes`.
 
-En una instalación nueva de esta rama, genera `.env` con dos claves independientes y activa la cookie segura para HTTPS. El comando se detiene si el archivo ya existe. Si retomas un clon configurado, conserva sus claves, comprueba que `SECUREDOCS_SECURE_COOKIE=1` y ejecuta `init-db` para crear las tablas que falten.
+Después de instalar las dependencias, genera las tres claves independientes con el script de configuración: sesiones, TOTP y clave maestra documental. En una instalación nueva configura cookies seguras para HTTPS. Si `.env` ya existe, conserva sus valores y añade únicamente las claves que falten. Si perdiste la clave maestra de documentos existentes, restaura su respaldo original en lugar de generar otra.
 
 ```powershell
-.venv\Scripts\python.exe -c "from pathlib import Path; from secrets import token_urlsafe; from cryptography.fernet import Fernet; Path('.env').open('x', encoding='utf-8').write(f'SECUREDOCS_SECRET_KEY={token_urlsafe(48)}\nSECUREDOCS_TOTP_KEY={Fernet.generate_key().decode()}\nSECUREDOCS_SECURE_COOKIE=1\n')"
+.venv\Scripts\python.exe scripts/configure_crypto.py
 .venv\Scripts\python.exe -m flask --app app init-db
 ```
 
 Si la base todavía no tiene usuarios, ejecuta `.venv\Scripts\python.exe -m flask --app app create-admin`. El asistente solicita usuario, correo ficticio, departamento y una contraseña de 15 a 128 caracteres. Al ingresar por primera vez, vincula el autenticador mediante el QR.
 
-El archivo por defecto es `instance/securedocs.sqlite3`. `SECUREDOCS_DATABASE` permite seleccionar otro nombre de archivo para una demo aislada. Conserva las claves de forma privada y estable entre arranques. En el entorno HTTPS, usa `SECUREDOCS_SECURE_COOKIE=1` e inyecta los secretos desde el entorno del servidor.
+El archivo por defecto es `instance/securedocs.sqlite3`. `SECUREDOCS_DATABASE` permite seleccionar otro nombre de archivo para una demo aislada. Antes de actualizar una instalación existente, respalda la base y conserva sus claves. `init-db` añade la tabla `document_read_grants` sin recifrar documentos ni modificar columnas existentes; no sustituye una herramienta de migraciones para futuros cambios de esquema. Conserva las claves de forma privada y estable entre arranques. En el entorno HTTPS, usa `SECUREDOCS_SECURE_COOKIE=1` e inyecta los secretos desde el entorno del servidor.
+
+La política acepta TXT UTF-8 y PDF ficticios, hasta 10 MiB por archivo. `SECUREDOCS_DOCUMENT_ALLOWED_EXTENSIONS=txt` desactiva PDF; `SECUREDOCS_DOCUMENT_MAX_BYTES` permite reducir el límite. El validador PDF solo comprueba estructura básica y la aplicación descarga el archivo como adjunto.
 
 ## HTTPS local para el parcial
 

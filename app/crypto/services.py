@@ -3,15 +3,15 @@ from dataclasses import dataclass
 
 from flask import current_app
 from sqlalchemy import select, update
-from werkzeug.utils import secure_filename
 
 from app.auth.models import Role, User
 from app.auth.sessions import session_user
 from app.auth.storage import now, write_transaction
 from . import primitives as crypto
-from .models import DocumentSignature, ProtectedDocument, SigningKey, identifier
+from .models import DocumentReadGrant, DocumentSignature, ProtectedDocument, SigningKey, identifier
+from .policy import may_manage, may_sign, may_upload, readable_by
 
-MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
+from .upload_policy import MAX_DOCUMENT_BYTES, InvalidUpload, validate_upload
 
 
 class AccessDenied(Exception):
@@ -40,19 +40,43 @@ def require_actor(transaction):
     return actor
 
 
-def may_read(actor, document):
-    return bool(actor and actor.is_active and (
-        (actor.role == Role.EMPLOYEE and document.owner_id == actor.id
-         and document.department == actor.department)
-        or (actor.role == Role.MANAGER and document.assigned_signer_id == actor.id)
-    ))
-
-
 def require_document(transaction, document_id, actor):
-    document = transaction.get(ProtectedDocument, document_id)
-    if document is None or not may_read(actor, document):
+    document = transaction.scalar(select(ProtectedDocument).where(
+        ProtectedDocument.id == document_id, readable_by(actor)))
+    if document is None:
         raise AccessDenied()
     return document
+
+
+def require_managed_document(transaction, document_id, actor):
+    document = require_document(transaction, document_id, actor)
+    if not may_manage(actor, document):
+        raise AccessDenied()
+    return document
+
+
+def grant_read(document_id, username):
+    with write_transaction() as transaction:
+        actor = require_actor(transaction)
+        document = require_managed_document(transaction, document_id, actor)
+        target = transaction.scalar(select(User).where(User.username == username.strip(),
+                                                       User.is_active.is_(True)))
+        if target is None or target.id == actor.id:
+            raise ValueError("Indica otro usuario activo.")
+        if transaction.get(DocumentReadGrant, (document.id, target.id)) is None:
+            transaction.add(DocumentReadGrant(document_id=document.id, user_id=target.id,
+                                               granted_by_id=actor.id))
+        return target.id
+
+
+def revoke_read(document_id, user_id):
+    with write_transaction() as transaction:
+        actor = require_actor(transaction)
+        document = require_managed_document(transaction, document_id, actor)
+        grant = transaction.get(DocumentReadGrant, (document.id, user_id))
+        if grant is None:
+            raise ValueError("No hay un permiso explícito para este usuario.")
+        transaction.delete(grant)
 
 
 def context(document):
@@ -69,21 +93,13 @@ def recover(document):
 
 
 def upload_document(data, filename, classification):
-    filename = secure_filename(filename or "")
-    if not filename or len(filename) > 180 or not data or len(data) > MAX_DOCUMENT_BYTES:
-        raise ValueError("Archivo vacío, nombre inválido o tamaño superior a 10 MiB.")
-    # Deliberately narrow demo upload surface. Persona 2 owns the final file policy.
-    if not filename.lower().endswith(".txt"):
-        raise ValueError("La demostración admite únicamente archivos TXT UTF-8 ficticios.")
-    try:
-        data.decode("utf-8")
-    except UnicodeDecodeError:
-        raise ValueError("El archivo TXT debe usar UTF-8.") from None
-    if b"\x00" in data or classification not in {"INTERNO", "CONFIDENCIAL"}:
-        raise ValueError("Contenido o clasificación no válidos.")
+    filename = validate_upload(data, filename, max_bytes=current_app.config["DOCUMENT_MAX_BYTES"],
+                               allowed_extensions=current_app.config["DOCUMENT_ALLOWED_EXTENSIONS"].split(","))
+    if classification not in {"INTERNO", "CONFIDENCIAL"}:
+        raise InvalidUpload("Clasificación documental no válida.")
     with write_transaction() as transaction:
         actor = require_actor(transaction)
-        if actor.role != Role.EMPLOYEE:
+        if not may_upload(actor):
             raise AccessDenied()
         document = ProtectedDocument(id=identifier(), owner_id=actor.id, department=actor.department,
                                      filename=filename, classification=classification, size=len(data),
@@ -105,9 +121,7 @@ def read_document(document_id):
 def assign_signer(document_id, signer_id):
     with write_transaction() as transaction:
         actor = require_actor(transaction)
-        document = require_document(transaction, document_id, actor)
-        if actor.role != Role.EMPLOYEE or document.owner_id != actor.id:
-            raise AccessDenied()
+        document = require_managed_document(transaction, document_id, actor)
         signer = transaction.get(User, signer_id)
         if not signer or not signer.is_active or signer.role != Role.MANAGER:
             raise ValueError("Selecciona un gerente activo.")
@@ -143,7 +157,7 @@ def sign_document(document_id):
     with write_transaction() as transaction:
         actor = require_actor(transaction)
         document = require_document(transaction, document_id, actor)
-        if actor.role != Role.MANAGER or document.assigned_signer_id != actor.id:
+        if not may_sign(actor, document):
             raise AccessDenied()
         recover(document)  # Authenticate ciphertext and metadata before signing anything.
         key = transaction.scalar(select(SigningKey).where(SigningKey.user_id == actor.id,

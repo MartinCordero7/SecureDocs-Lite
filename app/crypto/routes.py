@@ -1,21 +1,45 @@
 from io import BytesIO
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
-from sqlalchemy import and_, or_, select
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from sqlalchemy import select
+from werkzeug.exceptions import RequestEntityTooLarge
 from wtforms.fields.choices import SelectChoice
 
 from app.auth.audit import Action, Result, emit
 from app.auth.decorators import fully_authenticated, get_identity, roles_required
 from app.auth.models import Role, User
 from app.extensions import db
-from .forms import ActionForm, AssignForm, UploadForm, VerifyForm
-from .models import DocumentSignature, ProtectedDocument, SigningKey
+from .forms import ActionForm, AssignForm, GrantReadForm, UploadForm, VerifyForm
+from .models import DocumentReadGrant, DocumentSignature, ProtectedDocument, SigningKey
 from .services import (AccessDenied, Conflict, CryptoUnavailable, MAX_DOCUMENT_BYTES,
-                       assign_signer, may_read, read_document, rotate_key, sign_document,
+                       assign_signer, grant_read, read_document, require_document, require_managed_document, revoke_read,
+                       rotate_key, sign_document,
                        upload_document, verify_document)
+from .policy import may_manage, may_sign, may_upload, readable_by
 from .primitives import IntegrityError
+from .upload_policy import InvalidUpload
 
 blueprint = Blueprint("crypto", __name__, url_prefix="/crypto")
+
+# For business failures that are not already recorded by the authorization/CSRF guards.
+_DOCUMENT_ACTIONS = {
+    "crypto.assign": Action.DOCUMENT_ASSIGNED,
+    "crypto.grant": Action.DOCUMENT_READ_GRANTED,
+    "crypto.revoke": Action.DOCUMENT_READ_REVOKED,
+    "crypto.download": Action.DOCUMENT_DOWNLOADED,
+    "crypto.sign": Action.DOCUMENT_SIGNED,
+    "crypto.verify": Action.DOCUMENT_VERIFIED,
+}
+
+
+def record_operation_failure():
+    action = _DOCUMENT_ACTIONS.get(request.endpoint)
+    if action is None:
+        return
+    document_id = (request.view_args or {}).get("document_id")
+    resource = f"documents/{document_id}" if document_id else request.endpoint
+    emit(action, resource, actor=get_identity(), result=Result.FAILURE)
+
 
 
 @blueprint.after_request
@@ -45,16 +69,19 @@ def integrity_error(_error):
 
 @blueprint.errorhandler(CryptoUnavailable)
 def unavailable(error):
+    record_operation_failure()
     return error_page(str(error), 503)
 
 
 @blueprint.errorhandler(Conflict)
 def conflict(error):
+    record_operation_failure()
     return error_page(str(error), 409)
 
 
 @blueprint.errorhandler(ValueError)
 def invalid_input(error):
+    record_operation_failure()
     return error_page(str(error), 422)
 
 
@@ -62,48 +89,89 @@ def invalid_input(error):
 @fully_authenticated
 def index():
     actor = get_identity()
-    # Filter in SQL: do not load other users' content or disclose their metadata.
-    allowed = or_(and_(ProtectedDocument.owner_id == actor.id,
-                        ProtectedDocument.department == actor.department,
-                        actor.role == Role.EMPLOYEE),
-                  and_(ProtectedDocument.assigned_signer_id == actor.id, actor.role == Role.MANAGER))
-    documents = db.session.scalars(select(ProtectedDocument).where(allowed).order_by(
-        ProtectedDocument.created_at.desc()).limit(100)).all()
-    return render_template("crypto/index.html", documents=documents)
+    documents = db.session.execute(
+        select(ProtectedDocument.id, ProtectedDocument.filename, ProtectedDocument.department,
+               ProtectedDocument.classification, User.username.label("owner_username"))
+        .join(User, User.id == ProtectedDocument.owner_id)
+        .where(readable_by(actor))
+        .order_by(ProtectedDocument.created_at.desc(), ProtectedDocument.id)
+        .limit(100)
+    ).all()
+    page = render_template("crypto/index.html", documents=documents, can_upload=may_upload(actor))
+    emit(Action.DOCUMENT_LISTED, "documents", actor=actor)
+    return page
+
+
+def record_upload_rejection():
+    emit(Action.DOCUMENT_UPLOAD, "crypto.upload", actor=get_identity(), result=Result.FAILURE)
+
+
+@blueprint.errorhandler(RequestEntityTooLarge)
+def oversized_request(_error):
+    if request.endpoint == "crypto.upload" and request.method == "POST":
+        record_upload_rejection()
+    else:
+        record_operation_failure()
+    return error_page("La solicitud supera los límites de carga.", 413)
 
 
 @blueprint.route("/upload", methods=["GET", "POST"])
 @roles_required(Role.EMPLOYEE)
 def upload():
     form = UploadForm()
-    if form.validate_on_submit():
-        document = upload_document(form.file.data.stream.read(MAX_DOCUMENT_BYTES + 1),
-                                   form.file.data.filename, form.classification.data)
+    limit = current_app.config["DOCUMENT_MAX_BYTES"]
+    extensions = current_app.config["DOCUMENT_ALLOWED_EXTENSIONS"].split(",")
+    if request.method == "POST":
+        if not form.validate_on_submit() or len(list(request.files.items(multi=True))) != 1:
+            record_upload_rejection()
+            if not form.errors:
+                return error_page("Envía un solo archivo por carga.", 422)
+            return render_template("crypto/upload.html", form=form, limit=limit,
+                                   extensions=extensions), 422
+        try:
+            document = upload_document(form.file.data.stream.read(limit + 1),
+                                       form.file.data.filename, form.classification.data)
+        except (InvalidUpload, CryptoUnavailable) as error:
+            record_upload_rejection()
+            return error_page(str(error), 422 if isinstance(error, InvalidUpload) else 503)
         emit(Action.DOCUMENT_UPLOADED, f"documents/{document.id}", actor=get_identity())
         flash("Documento cifrado con AES-256-GCM y SHA-256 registrado.", "success")
         return redirect(url_for("crypto.detail", document_id=document.id))
-    return render_template("crypto/upload.html", form=form), 422 if form.errors else 200
+    return render_template("crypto/upload.html", form=form, limit=limit, extensions=extensions)
 
 
 def visible_document(document_id):
-    document = db.session.get(ProtectedDocument, document_id)
-    if document is None or not may_read(get_identity(), document):
-        raise AccessDenied()
-    return document
+    return require_document(db.session, document_id, get_identity())
 
 
 @blueprint.get("/documents/<uuid:document_id>")
 @fully_authenticated
 def detail(document_id):
+    actor = get_identity()
     document = visible_document(str(document_id))
-    managers = db.session.scalars(select(User).where(User.role == Role.MANAGER,
-                                                    User.is_active.is_(True)).order_by(User.username)).all()
-    assign_form = AssignForm()
-    assign_form.signer_id.choices = [SelectChoice(str(user.id), user.username) for user in managers]
+    owner_username = db.session.scalar(select(User.username).where(User.id == document.owner_id))
+    can_manage = may_manage(actor, document)
+    assign_form = grant_form = None
+    grants = []
+    if can_manage:
+        assign_form = AssignForm()
+        assign_form.signer_id.choices = signer_choices()
+        grant_form = GrantReadForm()
+        grants = db.session.execute(
+            select(DocumentReadGrant.user_id, User.username, User.is_active)
+            .join(User, User.id == DocumentReadGrant.user_id)
+            .where(DocumentReadGrant.document_id == document.id)
+            .order_by(User.username)
+        ).all()
     signatures = db.session.scalars(select(DocumentSignature).where(
         DocumentSignature.document_id == document.id)).all()
-    return render_template("crypto/detail.html", document=document, signatures=signatures,
-                           action_form=ActionForm(), verify_form=VerifyForm(), assign_form=assign_form)
+    page = render_template("crypto/detail.html", document=document, signatures=signatures,
+                           owner_username=owner_username, can_manage=can_manage,
+                           can_sign=may_sign(actor, document), grants=grants,
+                           grant_form=grant_form, action_form=ActionForm(),
+                           verify_form=VerifyForm(), assign_form=assign_form)
+    emit(Action.DOCUMENT_VIEWED, f"documents/{document.id}", actor=get_identity())
+    return page
 
 
 @blueprint.get("/documents/<uuid:document_id>/download")
@@ -115,17 +183,51 @@ def download(document_id):
                      download_name=document.filename, max_age=0)
 
 
+def signer_choices():
+    return [SelectChoice(str(row.id), row.username) for row in db.session.execute(
+        select(User.id, User.username)
+        .where(User.role == Role.MANAGER, User.is_active.is_(True))
+        .order_by(User.username)
+    )]
+
+
 @blueprint.post("/documents/<uuid:document_id>/assign")
 @roles_required(Role.EMPLOYEE)
 def assign(document_id):
+    require_managed_document(db.session, str(document_id), get_identity())
     form = AssignForm()
-    form.signer_id.choices = [SelectChoice(str(user.id), user.username) for user in db.session.scalars(
-        select(User).where(User.role == Role.MANAGER, User.is_active.is_(True)))]
+    form.signer_id.choices = signer_choices()
     if not form.validate_on_submit():
-        return error_page("Selecciona un gerente activo.", 422)
+        raise ValueError("Selecciona un gerente activo.")
     assign_signer(str(document_id), form.signer_id.data)
     emit(Action.DOCUMENT_ASSIGNED, f"documents/{document_id}", actor=get_identity())
     flash("Gerente asignado. Esta asignación autoriza su lectura y firma.", "success")
+    return redirect(url_for("crypto.detail", document_id=document_id))
+
+
+@blueprint.post("/documents/<uuid:document_id>/grants")
+@roles_required(Role.EMPLOYEE)
+def grant(document_id):
+    require_managed_document(db.session, str(document_id), get_identity())
+    form = GrantReadForm()
+    if not form.validate_on_submit():
+        raise ValueError("Indica el nombre de un usuario activo.")
+    target = grant_read(str(document_id), form.username.data)
+    emit(Action.DOCUMENT_READ_GRANTED, f"documents/{document_id}/grants/{target}",
+         actor=get_identity())
+    flash("Permiso de lectura concedido.", "success")
+    return redirect(url_for("crypto.detail", document_id=document_id))
+
+
+@blueprint.post("/documents/<uuid:document_id>/grants/<int:user_id>/revoke")
+@roles_required(Role.EMPLOYEE)
+def revoke(document_id, user_id):
+    if not ActionForm().validate_on_submit():
+        abort(400)
+    revoke_read(str(document_id), user_id)
+    emit(Action.DOCUMENT_READ_REVOKED, f"documents/{document_id}/grants/{user_id}",
+         actor=get_identity())
+    flash("Permiso de lectura revocado.", "success")
     return redirect(url_for("crypto.detail", document_id=document_id))
 
 
