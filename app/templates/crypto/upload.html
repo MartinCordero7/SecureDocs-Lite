@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h1>Cargar y cifrar documento</h1>
+  <p>Usa un solo archivo ficticio. Formatos: {{ extensions | join(', ') }}.
+    Límite: {{ limit }} bytes ({{ (limit / 1048576) | round(2) }} MiB).</p>
+  <form method="post" enctype="multipart/form-data">
+    {{ form.hidden_tag() }}
+    <p>{{ form.file.label }} {{ form.file(accept=('.' ~ extensions | join(',.'))) }}</p>
+    <p>{{ form.classification.label }} {{ form.classification() }}</p>
+    {% for field in form %}{% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}{% endfor %}
+    {{ form.submit(class='button') }}
+  </form>
+</section>
+{% endblock %}

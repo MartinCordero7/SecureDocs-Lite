@@ -1,0 +1,22 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.0.3, pluggy-1.7.0
+rootdir: C:\Users\andre\OneDrive\Escritorio\Septimo semestre\Seguridad de software\segundo parcial\SecureDocs-Lite
+collected 144 items
+
+tests\auth\test_audit_persistence.py .                                   [  0%]
+tests\auth\test_audit_view.py .....                                      [  4%]
+tests\auth\test_authentication.py ...                                    [  6%]
+tests\auth\test_mfa.py ..........                                        [ 13%]
+tests\auth\test_security.py ..............                               [ 22%]
+tests\auth\test_users.py .............                                   [ 31%]
+tests\crypto\test_document_audit.py ..                                   [ 33%]
+tests\crypto\test_document_policy.py ...........                         [ 40%]
+tests\crypto\test_document_ui.py ...                                     [ 43%]
+tests\crypto\test_documents_integration.py ..                            [ 44%]
+tests\crypto\test_persona2_acceptance.py ...                             [ 46%]
+tests\crypto\test_phase3_upload.py ........................              [ 63%]
+tests\crypto\test_primitives.py ...............                          [ 73%]
+tests\crypto\test_workflow.py ......................................     [100%]
+
+- generated xml file: C:\Users\andre\OneDrive\Escritorio\Septimo semestre\Seguridad de software\segundo parcial\SecureDocs-Lite\docs\integracion\evidence\pytest-results.xml -
+======================= 144 passed in 89.60s (0:01:29) ========================

@@ -1,0 +1,14 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.0.3, pluggy-1.7.0
+rootdir: C:\Users\andre\OneDrive\Escritorio\Septimo semestre\Seguridad de software\segundo parcial\SecureDocs-Lite
+collected 92 items
+
+tests\auth\test_authentication.py ...                                    [  3%]
+tests\auth\test_mfa.py ..........                                        [ 14%]
+tests\auth\test_security.py ..............                               [ 29%]
+tests\auth\test_users.py .............                                   [ 43%]
+tests\crypto\test_primitives.py ...............                          [ 59%]
+tests\crypto\test_workflow.py .....................................      [100%]
+
+- generated xml file: C:\Users\andre\OneDrive\Escritorio\Septimo semestre\Seguridad de software\segundo parcial\SecureDocs-Lite\docs\crypto\evidence\pytest-results.xml -
+============================= 92 passed in 16.70s =============================

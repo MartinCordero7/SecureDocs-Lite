@@ -41,3 +41,5 @@ input, select, button { font: inherit; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .65rem; border-bottom: 1px solid #d8e1eb; }
+/* Long digests stay readable on narrow screens. */
+.crypto-digest { overflow-wrap: anywhere; font-family: monospace; }
