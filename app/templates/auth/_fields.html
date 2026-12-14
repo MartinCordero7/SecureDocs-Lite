@@ -1,20 +1,40 @@
-{% macro field(input, autocomplete=None) %}
+{% from "_ui.html" import icon %}
+{% macro field(input, autocomplete=None, pictogram='', help='', control=None, show_errors=true) %}
+  {% set attributes = dict(kwargs) %}
+  {% set errors = input.errors if show_errors else [] %}
+  {% set description_id = input.id ~ '-help' if help else '' %}
+  {% set error_id = input.id ~ '-errors' if errors else '' %}
+  {% set description = (description_id ~ ' ' ~ error_id) | trim %}
+  {% set classes = 'form-select' if input.type == 'SelectField' else 'form-control' %}
+  {% set attributes = dict(attributes, class=classes ~ (' with-icon' if pictogram else '') ~ (' ' ~ control if control else '') ~ (' is-invalid' if errors else '')) %}
+  {% if autocomplete %}{% set attributes = dict(attributes, autocomplete=autocomplete) %}{% endif %}
+  {% if description %}{% set attributes = dict(attributes, **{'aria-describedby': description}) %}{% endif %}
+  {% if errors %}{% set attributes = dict(attributes, **{'aria-invalid': 'true'}) %}{% endif %}
   <div class="field">
-    {{ input.label }}
-    {% set attributes = {} %}
-    {% if autocomplete %}{% set attributes = {'autocomplete': autocomplete} %}{% endif %}
-    {% if input.errors %}{% set attributes = dict(attributes, **{'aria-invalid': 'true', 'aria-describedby': input.id ~ '-errors'}) %}{% endif %}
-    {{ input(**attributes) }}
-    {% if input.errors %}
-      <ul class="field-errors" id="{{ input.id }}-errors">
-        {% for error in input.errors %}<li>{{ error }}</li>{% endfor %}
-      </ul>
+    <label class="field-label" for="{{ input.id }}">{{ input.label.text }}</label>
+    <div class="input-wrap">
+      {% if pictogram %}{{ icon(pictogram) }}{% endif %}
+      {{ input(**attributes) }}
+    </div>
+    {% if help %}<p class="field-help" id="{{ description_id }}">{{ help }}</p>{% endif %}
+    {% if errors %}
+      <ul class="field-errors" id="{{ error_id }}">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
     {% endif %}
   </div>
 {% endmacro %}
 
+{% macro code_input(input, help='') %}
+  <div class="field">
+    <label class="field-label" for="{{ input.id }}">{{ input.label.text }}</label>
+    <input class="form-control otp-input" id="{{ input.id }}" name="{{ input.name }}" type="text"
+           inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6"
+           {% if help %}aria-describedby="{{ input.id }}-help"{% endif %} required>
+    {% if help %}<p id="{{ input.id }}-help" class="field-help">{{ help }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
 {% macro cancel_login() %}
-  <form class="cancel" action="{{ url_for('auth.logout') }}" method="post">
+  <form class="cancel-login" action="{{ url_for('auth.logout') }}" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="button secondary" type="submit">Cancelar inicio de sesión</button>
   </form>

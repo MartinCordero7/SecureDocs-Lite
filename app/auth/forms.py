@@ -1,11 +1,11 @@
 import unicodedata
 
 from email_validator import EmailNotValidError, validate_email
-from flask_wtf import FlaskForm
 from wtforms import BooleanField, HiddenField, PasswordField, SelectField, StringField
 from wtforms.fields.choices import SelectChoice
 from wtforms.validators import EqualTo, InputRequired, Length, Regexp, ValidationError
 
+from app.extensions import SpanishForm
 from .models import ROLE_LABELS
 
 USERNAME = r"[a-z0-9][a-z0-9._-]{2,63}\Z"
@@ -32,24 +32,24 @@ def replacement_password(label):
     ])
 
 
-class LoginForm(FlaskForm):
+class LoginForm(SpanishForm):
     username = StringField("Nombre de usuario", validators=[InputRequired(), Regexp(USERNAME)],
                            filters=[normalized_username])
     password = PasswordField("Contraseña", validators=[InputRequired(), Length(max=PASSWORD_MAX)])
 
 
-class TotpForm(FlaskForm):
+class TotpForm(SpanishForm):
     code = StringField("Código de seis dígitos", validators=[InputRequired(), Regexp(r"[0-9]{6}\Z")])
 
 
-class RenewPasswordForm(FlaskForm):
+class RenewPasswordForm(SpanishForm):
     password = replacement_password("Nueva contraseña")
     confirmation = PasswordField("Confirmar contraseña", validators=[
         InputRequired(), EqualTo("password", message="Las contraseñas deben coincidir."),
     ])
 
 
-class UserForm(FlaskForm):
+class UserForm(SpanishForm):
     username = StringField("Nombre de usuario", validators=[InputRequired(), Regexp(
         USERNAME, message="Usa de 3 a 64 letras ASCII, números, puntos, guiones o guiones bajos.",
     )], filters=[normalized_username])

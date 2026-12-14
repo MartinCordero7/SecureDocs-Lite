@@ -1,15 +1,34 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, intro %}
+{% from "auth/_fields.html" import field %}
+{% block title %}Cargar documento · SecureDocs Lite{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Cargar y cifrar documento</h1>
-  <p>Usa un solo archivo ficticio. Formatos: {{ extensions | join(', ') }}.
-    Límite: {{ limit }} bytes ({{ (limit / 1048576) | round(2) }} MiB).</p>
-  <form method="post" enctype="multipart/form-data">
-    {{ form.hidden_tag() }}
-    <p>{{ form.file.label }} {{ form.file(accept=('.' ~ extensions | join(',.'))) }}</p>
-    <p>{{ form.classification.label }} {{ form.classification() }}</p>
-    {% for field in form %}{% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}{% endfor %}
-    {{ form.submit(class='button') }}
-  </form>
-</section>
+{{ intro('Cargar documento', 'Selecciona un archivo y define su clasificación antes de cifrarlo.', url_for('crypto.index'), 'Volver a documentos') }}
+<div class="content-grid">
+  <section class="panel form-panel">
+    <div class="panel-heading"><h2>Archivo y clasificación</h2></div>
+    <form method="post" enctype="multipart/form-data" class="panel-body form-stack">
+      {{ form.hidden_tag() }}
+      <div class="file-zone">
+        <span class="icon-tile tone-blue">{{ icon('upload') }}</span>
+        {% set size = limit ~ ' bytes' %}
+        {% if limit >= 1048576 %}{% set size = size ~ ' (' ~ ((limit / 1048576) | round(2)) ~ ' MiB)' %}{% endif %}
+        {{ field(form.file, help='Usa un archivo ficticio en formato ' ~ (extensions | join(', ') | upper) ~ '. El tamaño máximo es de ' ~ size ~ '.', accept='.' ~ (extensions | join(',.'))) }}
+      </div>
+      {{ field(form.classification, help='Selecciona la clasificación que corresponda al contenido.') }}
+      <div class="form-actions">
+        <button class="button" type="submit">{{ icon('lock') }} Cargar y cifrar</button>
+        <a class="button secondary" href="{{ url_for('crypto.index') }}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2>Propiedad y protección</h2></div>
+    <dl class="definition-grid definition-single">
+      <div><dt>Propietario</dt><dd>{{ current_user.username }}</dd></div>
+      <div><dt>Departamento</dt><dd>{{ current_user.department }}</dd></div>
+      <div><dt>Protección al guardar</dt><dd>Cifrado AES-256-GCM y registro de la huella SHA-256.</dd></div>
+    </dl>
+  </section>
+</div>
 {% endblock %}

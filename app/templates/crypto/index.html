@@ -1,29 +1,50 @@
 {% extends "base.html" %}
-{% block title %}Protección documental · SecureDocs Lite{% endblock %}
+{% from "_ui.html" import badge, classification_badge, document_link, empty, icon, intro, signature_badge %}
 {% block content %}
-<section class="card">
-  <h1>Protección documental</h1>
-  <p>Cifra documentos ficticios, comprueba su integridad y verifica sus firmas digitales.</p>
-  {% if can_upload %}<p><a class="button" href="{{ url_for('crypto.upload') }}">Cargar documento</a></p>{% endif %}
-  {% if current_user.role == 'MANAGER' %}<p><a class="button" href="{{ url_for('crypto.keys') }}">Mis claves de firma</a></p>{% endif %}
-  {% if current_user.role == 'ADMIN' %}<p>El rol administrador no concede acceso automático al contenido documental.</p>{% endif %}
-  <h2>Documentos autorizados</h2>
-  <p>Se muestran hasta 100 documentos recientes.</p>
+{% call intro('Documentos', 'Consulta los documentos a los que tienes acceso y revisa sus firmas.') %}
+  {% if can_upload %}<a class="button" href="{{ url_for('crypto.upload') }}">{{ icon('upload') }} Cargar documento</a>{% endif %}
+  {% if current_user.role == 'MANAGER' %}<a class="button secondary" href="{{ url_for('crypto.keys') }}">{{ icon('key') }} Mis claves de firma</a>{% endif %}
+{% endcall %}
+{% if current_user.role == 'MANAGER' %}
+<nav class="view-tabs" aria-label="Alcance del listado">
+  <a href="{{ url_for('crypto.index') }}" {% if not assigned_only %}aria-current="page"{% endif %}>Todos los autorizados</a>
+  <a href="{{ url_for('crypto.index', view='assigned') }}" {% if assigned_only %}aria-current="page"{% endif %}>Asignados a mí</a>
+</nav>
+{% endif %}
+<section class="panel" aria-labelledby="documentos-titulo">
+  <div class="panel-heading">
+    <div>
+      <h2 id="documentos-titulo">{{ 'Documentos asignados' if assigned_only else 'Documentos autorizados' }}</h2>
+      <p>Se muestran hasta 100 documentos recientes. {% if current_user.role == 'ADMIN' %}El acceso se concede mediante permisos explícitos.{% endif %}</p>
+    </div>
+    {% if documents %}
+    <label class="table-search input-wrap" hidden>
+      <span class="visually-hidden">Buscar entre los documentos mostrados</span>{{ icon('search') }}
+      <input class="form-control with-icon" type="search" autocomplete="off" placeholder="Buscar documentos" data-filter-target="documents-table" aria-controls="documents-table">
+    </label>
+    {% endif %}
+  </div>
   {% if documents %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Documentos autorizados">
-    <table>
-      <thead><tr><th scope="col">Documento</th><th scope="col">Propietario</th>
-        <th scope="col">Departamento</th><th scope="col">Clasificación</th></tr></thead>
-      <tbody>
+    <table class="data-table">
+      <thead><tr><th scope="col">Documento</th><th scope="col">Propietario</th><th scope="col">Departamento</th><th scope="col">Clasificación</th><th scope="col">Firma</th><th scope="col">Protección</th><th scope="col">Acciones</th></tr></thead>
+      <tbody id="documents-table">
         {% for document in documents %}
         <tr>
-          <td><a href="{{ url_for('crypto.detail', document_id=document.id) }}">{{ document.filename }}</a></td>
-          <td>{{ document.owner_username }}</td><td>{{ document.department }}</td><td>{{ document.classification }}</td>
+          <th scope="row">{{ document_link(document) }}</th>
+          <td>{{ document.owner_username }}</td><td>{{ document.department }}</td>
+          <td>{{ classification_badge(document.classification) }}</td>
+          <td>{{ signature_badge(document.signed) }}</td>
+          <td>{{ badge('Cifrado', 'blue', 'lock') }}</td>
+          <td><a class="text-link" href="{{ url_for('crypto.download', document_id=document.id) }}" aria-label="Descargar {{ document.filename }}">{{ icon('download') }} Descargar</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% else %}<p>No tienes documentos autorizados.</p>{% endif %}
+  <p class="filter-status" data-filter-status="documents-table" role="status" hidden></p>
+  {% else %}
+    {{ empty('No tienes documentos asignados' if assigned_only else 'No tienes documentos autorizados', 'Las asignaciones para firma aparecerán aquí.' if assigned_only else 'Aquí aparecerán los documentos a los que tu cuenta tenga acceso.') }}
+  {% endif %}
 </section>
 {% endblock %}

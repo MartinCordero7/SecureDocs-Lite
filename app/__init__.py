@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from cryptography.fernet import Fernet
-from flask import Flask, render_template, request
+from flask import Flask, request
 from sqlalchemy import event
 from werkzeug.security import generate_password_hash
 
@@ -14,7 +14,8 @@ from .audit import audit, persist_event
 
 def create_app(test_config=None, *, audit_sink=persist_event):
     from .auth import init_auth
-    from .auth.decorators import fully_authenticated
+    from .auth.decorators import fully_authenticated, get_identity
+    from .dashboard import render_dashboard, utc_date
     from .crypto.upload_policy import (DEFAULT_EXTENSIONS, MAX_DOCUMENT_BYTES,
                                        UPLOAD_OVERHEAD_BYTES, configure_upload_policy)
 
@@ -91,18 +92,19 @@ def create_app(test_config=None, *, audit_sink=persist_event):
     from .crypto import init_crypto
     init_crypto(app)
     app.register_blueprint(audit)
+    app.add_template_filter(utc_date)
 
     @app.get("/")
     @fully_authenticated
     def home():
-        return render_template("auth/home.html")
+        return render_dashboard(get_identity())
 
     @app.after_request
     def security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("X-Frame-Options", "DENY")
-        if request.blueprint in {"auth", "users"} or request.endpoint == "home":
+        if request.blueprint in {"auth", "users", "audit"} or request.endpoint == "home":
             response.headers.setdefault("Content-Security-Policy",
                                         "default-src 'self'; frame-ancestors 'none'; "
                                         "base-uri 'none'; form-action 'self'; object-src 'none'")

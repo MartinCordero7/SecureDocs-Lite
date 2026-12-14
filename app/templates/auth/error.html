@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}{{ heading }} · SecureDocs Lite{% endblock %}
 {% block content %}
-<section class="card narrow">
+<section class="panel error-page">
+  <span class="icon-tile tone-amber">{{ icon('alert') }}</span>
   <h1>{{ heading }}</h1>
   <p>{{ message }}</p>
-  <a href="{{ url_for('home') }}">Volver al inicio</a>
+  <a class="button secondary" href="{{ url_for('home') if current_user.is_authenticated else url_for('auth.login') }}">{{ icon('back') }} {{ 'Volver al inicio' if current_user.is_authenticated else 'Volver al inicio de sesión' }}</a>
 </section>
 {% endblock %}

@@ -12,6 +12,8 @@ Después de instalar las dependencias, ejecuta `.venv\Scripts\python.exe scripts
 
 [Arquitectura del sistema](docs/arquitectura.md) · [P10: captura TLS](docs/https/P10.md) · [P11: auditoría](docs/audit/P11.md)
 
+El [rediseño de la interfaz](docs/frontend/rediseno.md) documenta la navegación por rol, los indicadores, las pruebas y las capturas para el informe grupal.
+
 ## Desarrollo en equipo
 
 `dev` es el destino de integración del equipo. La rama `integracion/criptografia-auditoria` reúne autenticación, criptografía y auditoría. Incorporé el trabajo documental que Moisés entregó en ZIP sobre esa base (`ab4812c`), en `feature/documents-authz`, sin modificar directamente `dev` ni `main`. El estado y la validación de esta incorporación están en el [informe de integración](docs/integracion/estado.md).

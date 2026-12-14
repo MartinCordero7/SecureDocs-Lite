@@ -1,19 +1,18 @@
-{% extends "base.html" %}
+{% extends "auth/_access.html" %}
+{% from "_ui.html" import icon %}
+{% from "auth/_fields.html" import field %}
 {% block title %}Iniciar sesión · SecureDocs Lite{% endblock %}
-{% block content %}
-<section class="card narrow">
+{% block access_content %}
+<header class="access-heading">
+  <span class="icon-tile tone-blue">{{ icon('lock') }}</span>
   <h1>Iniciar sesión</h1>
-  <form method="post">
-    {{ form.hidden_tag() }}
-    <div class="field">
-      {{ form.username.label }}
-      {{ form.username(autocomplete="username", maxlength=64, autocapitalize="none") }}
-    </div>
-    <div class="field">
-      {{ form.password.label }}
-      {{ form.password(autocomplete="current-password") }}
-    </div>
-    <button class="button" type="submit">Continuar</button>
-  </form>
-</section>
+  <p>Ingresa con tu cuenta de SecureDocs Lite para acceder a tu espacio de trabajo.</p>
+</header>
+<form method="post" class="form-stack">
+  {{ form.hidden_tag() }}
+  {{ field(form.username, 'username', 'user', maxlength=64, autocapitalize='none', spellcheck='false', show_errors=false) }}
+  {{ field(form.password, 'current-password', 'key', show_errors=false) }}
+  <button class="button access-button" type="submit">Continuar {{ icon('arrow') }}</button>
+</form>
+<div class="access-foot">{{ icon('shield') }} Después de la contraseña, te pediremos un código de tu autenticador.</div>
 {% endblock %}

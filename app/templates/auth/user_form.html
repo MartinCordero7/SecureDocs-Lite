@@ -1,26 +1,32 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, intro %}
 {% from "auth/_fields.html" import field %}
-{% set heading = "Editar usuario" if user else "Crear usuario" %}
+{% set heading = 'Editar usuario' if user else 'Crear usuario' %}
 {% block title %}{{ heading }} · SecureDocs Lite{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>{{ heading }}</h1>
-  <form method="post">
+{% set back_url = url_for('users.detail', user_id=user.id) if user else url_for('users.index') %}
+{{ intro(heading, 'Actualiza el perfil y los permisos de ' ~ user.username ~ '.' if user else 'Define el perfil y prepara el primer inicio de sesión.', back_url, 'Volver al perfil' if user else 'Volver a usuarios') }}
+<section class="panel form-panel">
+  <div class="panel-heading"><h2>Perfil y acceso</h2></div>
+  <form method="post" class="panel-body form-stack"{% if user %} data-confirm="¿Guardar los cambios del perfil? Un cambio de acceso puede revocar las sesiones de la cuenta."{% endif %}>
     {{ form.hidden_tag() }}
-    <div class="row">
-      <div class="col-sm-6">{{ field(form.username, 'off') }}</div>
-      <div class="col-sm-6">{{ field(form.email, 'off') }}</div>
-      <div class="col-sm-6">{{ field(form.department) }}</div>
-      <div class="col-sm-6">{{ field(form.role) }}</div>
+    {% if user and form.profile_version.errors %}<p class="notice notice-error" role="alert">Vuelve a abrir el formulario antes de guardar el perfil.</p>{% endif %}
+    <div class="form-grid">
+      {{ field(form.username, 'off', help='Usa de 3 a 64 letras ASCII, números, puntos, guiones o guiones bajos.', maxlength=64, autocapitalize='none', spellcheck='false') }}
+      {{ field(form.email, 'off', type='email', maxlength=254) }}
+      {{ field(form.department, maxlength=80) }}
+      {{ field(form.role) }}
     </div>
-    <div class="check">{{ form.is_active() }} {{ form.is_active.label }}</div>
+    <div class="check-field">
+      {{ form.is_active(class='form-check-input', **{'aria-describedby': 'estado-ayuda'}) }}
+      <div>{{ form.is_active.label(class='field-label') }}<p class="field-help" id="estado-ayuda">Una cuenta inactiva pierde el acceso y se cierran sus sesiones.</p></div>
+    </div>
     {% if not user %}
-      {{ field(form.password, 'new-password') }}
-      <p class="muted">De 15 a 128 caracteres. El usuario deberá cambiarla al completar MFA.</p>
+      {{ field(form.password, 'new-password', help='Usa entre 15 y 128 caracteres. El usuario deberá cambiarla al completar MFA.') }}
     {% endif %}
-    <div class="actions">
-      <button class="button" type="submit">Guardar</button>
-      <a href="{{ url_for('users.detail', user_id=user.id) if user else url_for('users.index') }}">Cancelar</a>
+    <div class="form-actions">
+      <button class="button" type="submit">{{ icon('check') }} {{ 'Guardar cambios' if user else 'Crear usuario' }}</button>
+      <a class="button secondary" href="{{ back_url }}">Cancelar</a>
     </div>
   </form>
 </section>

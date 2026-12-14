@@ -1,16 +1,116 @@
 {% extends "base.html" %}
-{% block title %}Mi cuenta · SecureDocs Lite{% endblock %}
+{% from "_ui.html" import badge, classification_badge, document_link, empty, icon, metric, outcome, quick_link, signature_badge %}
+{% block title %}Inicio · SecureDocs Lite{% endblock %}
 {% block content %}
-<section class="card narrow">
-  <h1>Mi cuenta</h1>
-  <dl class="details">
-    <dt>Usuario</dt><dd>{{ current_user.username }}</dd>
-    <dt>Rol</dt><dd>{{ current_user.role_label }}</dd>
-    <dt>Departamento</dt><dd>{{ current_user.department }}</dd>
-    <dt>Autenticación multifactor</dt><dd>Verificada</dd>
-  </dl>
-  {% if current_user.role == 'ADMIN' %}
-    <a class="button" href="{{ url_for('users.index') }}">Gestionar usuarios</a>
+{% set admin = current_user.role == 'ADMIN' %}
+{% set employee = current_user.role == 'EMPLOYEE' %}
+<header class="dashboard-hero">
+  <div class="hero-content">
+    <p class="hero-context">{{ icon('shield') }} {{ current_user.role_label }} <span aria-hidden="true">/</span> {{ current_user.department }}</p>
+    <h1>Panel de {{ 'administración' if admin else ('documentos' if employee else 'firmas') }}</h1>
+    <p>{{ 'Gestiona cuentas y consulta la actividad de seguridad.' if admin else ('Carga y comparte documentos, y consulta el estado de sus firmas.' if employee else 'Revisa tus asignaciones y gestiona tus claves de firma digital.') }}</p>
+  </div>
+  <a class="button hero-button" href="{{ url_for('users.index') if admin else (url_for('crypto.upload') if employee else url_for('crypto.index')) }}">
+    {{ icon('users' if admin else ('upload' if employee else 'folder')) }}
+    {{ 'Gestionar usuarios' if admin else ('Cargar documento' if employee else 'Ver documentos') }}
+  </a>
+</header>
+
+<section class="metric-grid" aria-label="{{ 'Indicadores de cuentas' if admin else 'Indicadores documentales autorizados' }}">
+  {% if admin %}
+    {{ metric('Usuarios totales', users.total, 'users', 'blue', 'Cuentas registradas', 'users-total') }}
+    {{ metric('Usuarios activos', users.active, 'check', 'green', 'Cuentas habilitadas', 'users-active') }}
+    {{ metric('Usuarios inactivos', users.inactive, 'ban', 'amber', 'Cuentas deshabilitadas', 'users-inactive') }}
+    {{ metric('MFA configurada', users.mfa, 'shield', 'violet', 'Cuentas con autenticador vinculado', 'users-mfa') }}
+  {% elif employee %}
+    {{ metric('Mis documentos', overview.owned, 'folder', 'blue', 'Documentos propios accesibles', 'owned') }}
+    {{ metric('Compartidos conmigo', overview.shared, 'share', 'violet', 'Con permiso explícito de lectura', 'shared') }}
+    {{ metric('Pendientes de firma', overview.pending, 'clock', 'amber', 'Asignados y todavía sin firma', 'pending') }}
+    {{ metric('Documentos firmados', overview.signed, 'signature', 'green', 'Con al menos una firma registrada', 'signed') }}
+  {% else %}
+    {{ metric('Asignados a mí', overview.assigned, 'folder', 'blue', 'Documentos autorizados para firma', 'assigned') }}
+    {{ metric('Pendientes de firma', overview.pending, 'clock', 'amber', 'Asignados sin una firma tuya', 'pending') }}
+    {{ metric('Firmados por mí', overview.signed, 'signature', 'green', 'Asignados con una firma tuya', 'signed') }}
+    {{ metric('Clave RSA', 'Activa' if has_signing_key else 'Sin clave', 'key', 'violet', 'Estado de tu clave de firma', 'signing-key') }}
   {% endif %}
+</section>
+
+<div class="dashboard-grid">
+  {% if admin %}
+    <section class="panel" aria-labelledby="actividad-titulo">
+      <div class="panel-heading">
+        <div><h2 id="actividad-titulo">Actividad reciente</h2><p>Últimos eventos disponibles en la auditoría.</p></div>
+        <a class="text-link" href="{{ url_for('audit.index') }}">Ver auditoría {{ icon('arrow') }}</a>
+      </div>
+      <div class="outcome-strip">
+        <span><strong id="metric-audit-success">{{ outcomes.success }}</strong> exitosas</span>
+        <span><strong id="metric-audit-denied">{{ outcomes.denied }}</strong> denegadas</span>
+        <span><strong id="metric-audit-failure">{{ outcomes.failure }}</strong> fallidas</span>
+      </div>
+      {% if events %}
+      <ul class="activity-list">
+        {% for event in events %}
+          <li>
+            <span class="icon-tile tone-blue">{{ icon('audit') }}</span>
+            <span class="activity-name"><strong>{{ audit_actions.get(event.action, event.action) }}</strong><small>{{ event.actor_username or 'Sin identificar' }} · {{ event.timestamp_utc | utc_date }}</small></span>
+            {{ outcome(event) }}
+          </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('Aún no hay eventos disponibles', pictogram='audit') }}{% endif %}
+    </section>
+  {% else %}
+    <section class="panel" aria-labelledby="recientes-titulo">
+      <div class="panel-heading">
+        <div><h2 id="recientes-titulo">Documentos recientes</h2><p>Hasta cinco documentos a los que tienes acceso.</p></div>
+        <a class="text-link" href="{{ url_for('crypto.index') }}">Ver documentos {{ icon('arrow') }}</a>
+      </div>
+      {% if documents %}
+      <ul class="recent-list">
+        {% for document in documents %}
+        <li>{{ document_link(document) }}<div class="recent-status">{{ classification_badge(document.classification) }} {{ signature_badge(document.signed) }}</div></li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('No tienes documentos autorizados', 'Aquí aparecerán tus documentos cuando tengas acceso.') }}{% endif %}
+    </section>
+  {% endif %}
+  <div class="dashboard-stack">
+    <section class="panel" aria-labelledby="accesos-titulo">
+      <div class="panel-heading"><h2 id="accesos-titulo">Accesos rápidos</h2></div>
+      <div class="quick-list">
+      {% if admin %}
+        {{ quick_link(url_for('users.create'), 'Crear usuario', 'Asignar rol y departamento', 'plus') }}
+        {{ quick_link(url_for('crypto.index'), 'Documentos autorizados', 'Accesos de lectura explícitos', 'folder', 'violet') }}
+      {% elif employee %}
+        {{ quick_link(url_for('crypto.upload'), 'Cargar documento', 'Cifrar un archivo nuevo', 'upload') }}
+        {{ quick_link(url_for('crypto.index'), 'Gestionar documentos', 'Compartir, asignar y verificar', 'folder', 'violet') }}
+      {% else %}
+        {{ quick_link(url_for('crypto.index', view='assigned'), 'Documentos asignados', 'Abrir tus asignaciones para firma', 'signature') }}
+        {{ quick_link(url_for('crypto.keys'), 'Mis claves RSA', 'Gestionar las claves de firma', 'key', 'violet') }}
+      {% endif %}
+        {{ quick_link('#mi-cuenta', 'Mi cuenta', 'Consultar tu perfil de acceso', 'user', 'neutral') }}
+      </div>
+    </section>
+    {% if admin %}
+    <section class="panel" aria-labelledby="roles-titulo">
+      <div class="panel-heading"><h2 id="roles-titulo">Usuarios por rol</h2></div>
+      <dl class="role-list">
+        {% for label, count in roles %}
+        <div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>
+        {% endfor %}
+      </dl>
+    </section>
+    {% endif %}
+  </div>
+</div>
+
+<section class="panel account-panel" id="mi-cuenta" aria-labelledby="cuenta-titulo" tabindex="-1">
+  <div class="panel-heading"><div><h2 id="cuenta-titulo">Mi cuenta</h2><p>Tu perfil de acceso a SecureDocs Lite.</p></div></div>
+  <dl class="definition-grid">
+    <div><dt>Nombre de usuario</dt><dd>{{ current_user.username }}</dd></div>
+    <div><dt>Rol</dt><dd>{{ current_user.role_label }}</dd></div>
+    <div><dt>Departamento</dt><dd>{{ current_user.department }}</dd></div>
+    <div><dt>Segundo factor</dt><dd>{{ badge('Verificado', 'green', 'shield') }}</dd></div>
+  </dl>
 </section>
 {% endblock %}

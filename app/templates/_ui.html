@@ -1,0 +1,78 @@
+{% macro icon(name, class='') -%}
+  <svg class="icon {{ class }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand() -%}
+  <span class="brand-mark">{{ icon('brand') }}</span>
+  <span class="brand-name">SecureDocs <span>Lite</span></span>
+{%- endmacro %}
+
+{% macro nav_link(url, label, pictogram, current=false) -%}
+  <a class="side-link{% if current %} is-active{% endif %}" href="{{ url }}"{% if current %} aria-current="page"{% endif %}>{{ icon(pictogram) }} <span>{{ label }}</span></a>
+{%- endmacro %}
+
+{% macro intro(title, description='', back_url='', back_label='') %}
+  <header class="page-intro">
+    <div>
+      {% if back_url %}<a class="back-link" href="{{ back_url }}">{{ icon('back') }} {{ back_label }}</a>{% endif %}
+      <h1>{{ title }}</h1>
+      {% if description %}<p>{{ description }}</p>{% endif %}
+    </div>
+    {% if caller is defined %}<div class="actions">{{ caller() }}</div>{% endif %}
+  </header>
+{% endmacro %}
+
+{% macro badge(text, tone='neutral', pictogram='') -%}
+  <span class="status-badge status-{{ tone }}">{% if pictogram %}{{ icon(pictogram) }}{% endif %}{{ text }}</span>
+{%- endmacro %}
+
+{% macro metric(label, value, pictogram, tone='blue', detail='', key='') %}
+  <article class="panel metric">
+    <span class="icon-tile tone-{{ tone }}">{{ icon(pictogram) }}</span>
+    <span class="metric-label">{{ label }}</span>
+    <strong class="metric-value"{% if key %} id="metric-{{ key }}"{% endif %}>{{ value }}</strong>
+    {% if detail %}<span class="metric-detail">{{ detail }}</span>{% endif %}
+  </article>
+{% endmacro %}
+
+{% macro quick_link(url, label, description, pictogram, tone='blue') -%}
+  <a class="quick-link" href="{{ url }}">
+    <span class="icon-tile tone-{{ tone }}">{{ icon(pictogram) }}</span>
+    <span><strong>{{ label }}</strong><small>{{ description }}</small></span>
+    {{ icon('arrow', 'quick-arrow') }}
+  </a>
+{%- endmacro %}
+
+{% macro empty(title, description='', pictogram='folder') %}
+  <div class="empty-state">
+    <span class="icon-tile tone-blue">{{ icon(pictogram) }}</span>
+    <p><strong>{{ title }}</strong></p>
+    {% if description %}<p>{{ description }}</p>{% endif %}
+    {% if caller is defined %}{{ caller() }}{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro role_badge(user) -%}
+  {{ badge(user.role_label, {'ADMIN': 'violet', 'MANAGER': 'blue', 'EMPLOYEE': 'neutral'}[user.role]) }}
+{%- endmacro %}
+
+{% macro classification_badge(classification) -%}
+  <span title="{{ classification }}">{{ badge('Confidencial' if classification == 'CONFIDENCIAL' else 'Interno', 'amber' if classification == 'CONFIDENCIAL' else 'blue', 'lock' if classification == 'CONFIDENCIAL' else '') }}</span>
+{%- endmacro %}
+
+{% macro signature_badge(signed) -%}
+  {{ badge('Con firma' if signed else 'Sin firma', 'green' if signed else 'neutral', 'signature' if signed else '') }}
+{%- endmacro %}
+
+{% macro document_link(document) -%}
+  <a class="item-link" href="{{ url_for('crypto.detail', document_id=document.id) }}">
+    <span class="icon-tile {{ 'tone-red' if document.filename.lower().endswith('.pdf') else 'tone-blue' }}">{{ icon('pdf' if document.filename.lower().endswith('.pdf') else 'file') }}</span>
+    <span>{{ document.filename }}</span>
+  </a>
+{%- endmacro %}
+
+{% macro outcome(event) -%}
+  {% if event.result == 'SUCCESS' %}{{ badge('Éxito', 'green', 'check') }}
+  {% elif event.action == 'ACCESS_DENIED' %}{{ badge('Denegada', 'amber', 'ban') }}
+  {% else %}{{ badge('Fallo', 'red', 'alert') }}{% endif %}
+{%- endmacro %}
