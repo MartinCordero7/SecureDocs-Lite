@@ -1,13 +1,36 @@
 {% extends "base.html" %}
+{% from "_ui.html" import badge, empty, icon, intro %}
+{% block title %}Claves de firma · SecureDocs Lite{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Mis claves de firma</h1>
-  <p>Las claves RSA de 3072 bits se generan en el servidor. Tu clave privada se almacena cifrada y no se descarga.</p>
-  <p>Al generar otra clave, la anterior deja de firmar documentos nuevos. Sus firmas existentes conservan su verificación con la clave pública histórica.</p>
-  <form method="post">{{ form.hidden_tag() }}<button class="button" type="submit">Generar una nueva clave RSA</button></form>
-  <ul>{% for key in keys %}<li>
-    {{ 'Activa' if key.active else 'Retirada' }}: <span class="crypto-digest">{{ key.fingerprint }}</span>
-    <a href="{{ url_for('crypto.public_key', key_id=key.id) }}">Descargar clave pública PEM</a>
-    </li>{% else %}<li>Aún no tienes una clave RSA.</li>{% endfor %}</ul>
+{% set has_active = keys | selectattr('active') | list | length > 0 %}
+{{ intro('Mis claves de firma', 'Gestiona tus claves RSA de 3072 bits y consulta las huellas de sus claves públicas.') }}
+<section class="panel key-operations">
+  <div class="panel-heading">
+    <div><h2>{{ 'Rotación de clave' if has_active else 'Generación de clave' }}</h2><p>{{ 'La clave actual se retirará para nuevas firmas. Las firmas existentes podrán seguir verificándose con su clave pública histórica.' if has_active else 'Genera tu primera clave para firmar documentos asignados a tu cuenta.' }}</p></div>
+    <form method="post"{% if has_active %} data-confirm="¿Rotar tu clave RSA? La clave activa se retirará para nuevas firmas y se conservará su clave pública."{% endif %}>
+      {{ form.hidden_tag() }}
+      <button class="button" type="submit">{{ icon('key') }} {{ 'Rotar clave RSA' if has_active else 'Generar clave RSA' }}</button>
+    </form>
+  </div>
+</section>
+<section class="panel">
+  <div class="panel-heading"><h2>Claves registradas</h2></div>
+  {% if keys %}
+  <div class="table-wrap" role="region" aria-label="Claves de firma" tabindex="0">
+    <table class="data-table key-table">
+      <thead><tr><th scope="col">Identificador y huella pública</th><th scope="col">Fecha de creación</th><th scope="col">Estado</th><th scope="col">Clave pública</th></tr></thead>
+      <tbody>
+        {% for key in keys %}
+        <tr>
+          <th scope="row"><code>{{ key.id }}</code><span class="cell-secondary crypto-digest">{{ key.fingerprint }}</span></th>
+          <td>{{ key.created_at | utc_date }}</td>
+          <td>{{ badge('Activa' if key.active else 'Retirada', 'green' if key.active else 'neutral', 'check' if key.active else 'clock') }}</td>
+          <td><a class="text-link" href="{{ url_for('crypto.public_key', key_id=key.id) }}" aria-label="Descargar clave pública PEM {{ key.id }}">{{ icon('download') }} Descargar PEM</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty('Aún no tienes una clave RSA', pictogram='key') }}{% endif %}
 </section>
 {% endblock %}

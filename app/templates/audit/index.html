@@ -1,36 +1,73 @@
 {% extends "base.html" %}
-{% block title %}Auditoría · SecureDocs Lite{% endblock %}
+{% from "_ui.html" import empty, icon, intro, metric, outcome %}
 {% block content %}
-<section class="card">
-  <h1>Auditoría</h1>
+{{ intro('Auditoría', 'Consulta los eventos disponibles de acceso, administración y protección documental.') }}
+<section class="metric-grid audit-metrics" aria-label="Resultados de la consulta de auditoría">
+  {{ metric('Éxitos', outcomes.success, 'check', 'green', 'Operaciones registradas', 'audit-success') }}
+  {{ metric('Denegaciones', outcomes.denied, 'ban', 'amber', 'Accesos u operaciones bloqueados', 'audit-denied') }}
+  {{ metric('Fallos', outcomes.failure, 'alert', 'red', 'Otros resultados fallidos', 'audit-failure') }}
+</section>
+<section class="panel" aria-labelledby="historial-titulo">
+  <div class="panel-heading">
+    <div><h2 id="historial-titulo">Historial de eventos</h2><p>{{ records.total }} registros en la consulta. Un fallo de almacenamiento puede dejar eventos fuera del historial.</p></div>
+  </div>
+  <form class="audit-filter panel-body bordered" method="get" action="{{ url_for('audit.index') }}">
+    <div class="field">
+      <label class="field-label" for="actor">Nombre de usuario</label>
+      <input class="form-control" id="actor" name="actor" value="{{ filters.actor }}" maxlength="64" autocomplete="off">
+    </div>
+    <div class="field">
+      <label class="field-label" for="action">Acción</label>
+      <select class="form-select" id="action" name="action">
+        <option value="">Todas</option>
+        {% for action, label in audit_actions.items() %}<option value="{{ action }}" {% if action == filters.action %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="outcome">Resultado</label>
+      <select class="form-select" id="outcome" name="outcome">
+        <option value="">Todos</option>
+        {% for value, label in audit_outcomes.items() %}<option value="{{ value }}" {% if value == filters.outcome %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="day">Fecha (UTC)</label>
+      <input class="form-control" id="day" name="day" type="date" value="{{ filters.day }}"{% if filter_error %} aria-invalid="true" aria-describedby="audit-filter-error"{% endif %}>
+    </div>
+    <div class="filter-actions">
+      <button class="button" type="submit">{{ icon('filter') }} Filtrar</button>
+      {% if filters.values() | select | list %}<a class="button secondary" href="{{ url_for('audit.index') }}">Limpiar</a>{% endif %}
+    </div>
+  </form>
+  {% if filter_error %}<p class="panel-foot field-errors" id="audit-filter-error" role="alert">{{ filter_error }}</p>{% endif %}
   {% if records.items %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Historial de auditoría">
-      <table>
-        <thead><tr>
-          <th scope="col">Fecha y hora (UTC)</th><th scope="col">Usuario</th>
-          <th scope="col">Acción</th><th scope="col">Recurso</th><th scope="col">Resultado</th>
-        </tr></thead>
+      <table class="data-table audit-table">
+        <thead><tr><th scope="col">Fecha y hora (UTC)</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Recurso</th><th scope="col">Resultado</th></tr></thead>
         <tbody>
           {% for event in records.items %}
-            <tr>
-              <td>{{ event.timestamp_utc.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-              <td>{{ event.actor_username or 'Sin identificar' }}</td>
-              <td>{{ event.action }}</td><td>{{ event.resource }}</td>
-              <td>{{ 'Éxito' if event.result == 'SUCCESS' else 'Fallo' }}</td>
-            </tr>
+          <tr>
+            <td><time datetime="{{ event.timestamp_utc.isoformat() }}Z">{{ event.timestamp_utc.strftime('%Y-%m-%d %H:%M:%S') }}</time></td>
+            <td>{{ event.actor_username or 'Sin identificar' }}</td>
+            <td><strong>{{ audit_actions.get(event.action, event.action) }}</strong><code class="cell-secondary">{{ event.action }}</code></td>
+            <td><code>{{ event.resource }}</code></td>
+            <td>{{ outcome(event) }}</td>
+          </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     {% if records.pages > 1 %}
-      <nav aria-label="Páginas del historial">
-        {% if records.has_prev %}<a href="{{ url_for('audit.index', page=records.prev_num) }}">Anterior</a>{% endif %}
-        Página {{ records.page }} de {{ records.pages }}
-        {% if records.has_next %}<a href="{{ url_for('audit.index', page=records.next_num) }}">Siguiente</a>{% endif %}
-      </nav>
+    <nav class="pagination-bar" aria-label="Páginas del historial">
+      <span>Página {{ records.page }} de {{ records.pages }}</span>
+      <div class="actions">
+        {% if records.has_prev %}<a class="button secondary small-button" href="{{ url_for('audit.index', page=records.prev_num, **filters) }}">{{ icon('back') }} Anterior</a>{% endif %}
+        {% if records.has_next %}<a class="button secondary small-button" href="{{ url_for('audit.index', page=records.next_num, **filters) }}">Siguiente {{ icon('arrow') }}</a>{% endif %}
+      </div>
+    </nav>
     {% endif %}
   {% else %}
-    <p>Todavía no hay eventos registrados.</p>
+    {{ empty('No hay eventos para los filtros seleccionados' if filters.values() | select | list else 'Todavía no hay eventos registrados', pictogram='audit') }}
   {% endif %}
 </section>
 {% endblock %}

@@ -4,7 +4,7 @@ import pytest
 
 from app import create_app
 from app.auth.models import Role
-from tests.auth.helpers import password_login, sign_in
+from tests.auth.helpers import audit_rows, password_login, sign_in
 
 
 def test_audit_requires_completed_login(app, client, make_user):
@@ -47,10 +47,9 @@ def test_p11_admin_sees_permitted_and_denied_operations(app, make_user):
     response = admin.get("/admin/audit")
     assert response.status_code == 200
     timestamp = datetime.fromtimestamp(app.test_time[0], UTC).strftime("%Y-%m-%d %H:%M:%S")
-    rows = response.text.split("<tr>")
+    rows = list(audit_rows(response))
     for action, resource, result in [
         ("LOGIN_SUCCESS", "auth/session", "Éxito"),
-        ("ACCESS_DENIED", "users.index", "Fallo"),
+        ("ACCESS_DENIED", "users.index", "Denegada"),
     ]:
-        expected = [timestamp, "empleado", action, resource, result]
-        assert any(all(f"<td>{value}</td>" in row for value in expected) for row in rows)
+        assert (timestamp, "empleado", action, resource, result) in rows

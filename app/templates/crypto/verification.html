@@ -1,16 +1,43 @@
 {% extends "base.html" %}
+{% from "_ui.html" import badge, icon, intro %}
+{% block title %}Resultado de verificación · SecureDocs Lite{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Resultado de verificación</h1>
-  <p>Integridad del almacenamiento: <strong>{{ 'VÁLIDA' if result.integrity_valid else 'FALLIDA: alteración o clave incorrecta' }}</strong></p>
+{{ intro('Resultado de verificación', 'Consulta el estado de la copia almacenada y de cada firma registrada.', url_for('crypto.detail', document_id=document_id), 'Volver al documento') }}
+<div class="detail-grid">
+  <section class="panel">
+    <div class="panel-heading"><h2>Integridad del almacenamiento</h2></div>
+    <div class="panel-body result-content">
+      {{ badge('VÁLIDA' if result.integrity_valid else 'FALLIDA', 'green' if result.integrity_valid else 'red', 'shield' if result.integrity_valid else 'alert') }}
+      <p>{{ 'El archivo almacenado pudo autenticarse y su huella coincide.' if result.integrity_valid else 'El archivo o sus datos de protección se alteraron, o la clave de cifrado es incorrecta.' }}</p>
+    </div>
+  </section>
   {% if result.candidate_matches is not none %}
-  <p>SHA-256 de la copia local: <strong>{{ 'COINCIDE' if result.candidate_matches else 'NO COINCIDE: archivo alterado' }}</strong></p>
+  <section class="panel">
+    <div class="panel-heading"><h2>Huella SHA-256 de la copia local</h2></div>
+    <div class="panel-body result-content">
+      {{ badge('COINCIDE' if result.candidate_matches else 'NO COINCIDE', 'green' if result.candidate_matches else 'red', 'check' if result.candidate_matches else 'alert') }}
+      <p>{{ 'La copia tiene la huella registrada para el documento original.' if result.candidate_matches else 'La huella de la copia difiere de la registrada para el documento original.' }}</p>
+    </div>
+  </section>
   {% endif %}
-  <h2>Firmas RSA-PSS</h2>
-  <ul>{% for signature in result.signatures %}
-    <li>Firmante {{ signature.signer_id }}: <strong>{{ 'VÁLIDA' if signature.valid else 'INVÁLIDA' }}</strong>
-      <p>Huella de la clave pública: <span class="crypto-digest">{{ signature.fingerprint }}</span></p></li>
-    {% else %}<li>Documento sin firmas. Una integridad válida no acredita un firmante.</li>{% endfor %}</ul>
-  <p><a href="{{ url_for('crypto.detail', document_id=document_id) }}">Volver al documento</a></p>
-</section>
+  <section class="panel detail-full">
+    <div class="panel-heading"><div><h2>Firmas RSA-PSS</h2><p>Resultado de cada firma con su clave pública registrada.</p></div></div>
+    {% if result.signatures %}
+    <ul class="signature-list">
+      {% for signature in result.signatures %}
+      <li>
+        <span class="icon-tile {{ 'tone-green' if signature.valid else 'tone-red' }}">{{ icon('signature') }}</span>
+        <div>
+          <strong>Firmante {{ signature.signer_id }}</strong>
+          <p>Huella de la clave pública <code>{{ signature.fingerprint }}</code></p>
+        </div>
+        {{ badge('VÁLIDA' if signature.valid else 'INVÁLIDA', 'green' if signature.valid else 'red', 'check' if signature.valid else 'alert') }}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <div class="panel-body result-content">{{ badge('Documento sin firmas', 'neutral', 'signature') }}<p>Una integridad válida confirma el estado del archivo. La identidad del firmante se comprueba con una firma registrada.</p></div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

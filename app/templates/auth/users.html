@@ -1,25 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Usuarios · SecureDocs Lite{% endblock %}
+{% from "_ui.html" import badge, empty, icon, intro, role_badge %}
 {% block content %}
-<section class="card">
-  <div class="section-header">
-    <h1>Usuarios</h1>
-    <a class="button" href="{{ url_for('users.create') }}">Crear usuario</a>
+{% call intro('Usuarios', 'Administra las cuentas, los roles y el estado de la autenticación multifactor.') %}
+  <a class="button" href="{{ url_for('users.create') }}">{{ icon('plus') }} Crear usuario</a>
+{% endcall %}
+<section class="panel" aria-labelledby="directorio-titulo">
+  <div class="panel-heading">
+    <div><h2 id="directorio-titulo">Directorio de usuarios</h2><p>{{ users | length }} cuentas registradas.</p></div>
+    {% if users %}
+    <label class="table-search input-wrap" hidden>
+      <span class="visually-hidden">Buscar en el directorio</span>{{ icon('search') }}
+      <input class="form-control with-icon" type="search" placeholder="Buscar cuentas" data-filter-target="users-table" aria-controls="users-table" autocomplete="off">
+    </label>
+    {% endif %}
   </div>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Listado de usuarios">
-    <table>
-      <thead><tr><th scope="col">Usuario</th><th scope="col">Departamento</th><th scope="col">Rol</th><th scope="col">Estado</th></tr></thead>
-      <tbody>
+  {% if users %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Directorio de usuarios">
+    <table class="data-table">
+      <thead><tr><th scope="col">Usuario</th><th scope="col">Correo electrónico</th><th scope="col">Rol</th><th scope="col">Departamento</th><th scope="col">Estado</th><th scope="col">MFA</th><th scope="col">Acciones</th></tr></thead>
+      <tbody id="users-table">
         {% for user in users %}
-          <tr>
-            <td><a href="{{ url_for('users.detail', user_id=user.id) }}">{{ user.username }}</a></td>
-            <td>{{ user.department }}</td>
-            <td>{{ user.role_label }}</td>
-            <td>{{ 'Activa' if user.is_active else 'Inactiva' }}</td>
-          </tr>
+        <tr>
+          <th scope="row"><a class="item-link" href="{{ url_for('users.detail', user_id=user.id) }}"><span class="avatar" aria-hidden="true">{{ user.username[:2] | upper }}</span><span>{{ user.username }}</span></a></th>
+          <td>{{ user.email }}</td>
+          <td>{{ role_badge(user) }}</td>
+          <td>{{ user.department }}</td>
+          <td>{{ badge('Activa' if user.is_active else 'Inactiva', 'green' if user.is_active else 'neutral', 'check' if user.is_active else 'ban') }}</td>
+          <td>{{ badge('Configurado' if user.mfa_enabled else 'Por vincular', 'green' if user.mfa_enabled else 'amber', 'shield' if user.mfa_enabled else 'clock') }}</td>
+          <td><a class="text-link" href="{{ url_for('users.edit', user_id=user.id) }}" aria-label="Editar a {{ user.username }}">Editar {{ icon('arrow') }}</a></td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  <p class="filter-status" data-filter-status="users-table" role="status" hidden></p>
+  {% else %}{{ empty('No hay cuentas registradas', pictogram='users') }}{% endif %}
 </section>
 {% endblock %}

@@ -11,7 +11,7 @@ from app.auth.models import Role, User
 from app.crypto.models import DocumentSignature, ProtectedDocument, SigningKey
 from app.crypto.primitives import sha256
 from app.extensions import db
-from tests.auth.helpers import csrf_token, post_form, sign_in
+from tests.auth.helpers import audit_rows, csrf_token, post_form, sign_in
 
 CONTENT = b"Documento ficticio para P04, P05, P06 y P07.\n"
 
@@ -92,15 +92,14 @@ def test_document_operations_are_visible_in_admin_audit(app, make_user):
     assert employee.get(path + "/download").status_code == 403
     history = admin.get("/admin/audit")
     assert history.status_code == 200
-    rows = history.text.split("<tr>")
+    rows = list(audit_rows(history))
     for actor, action, target, result in (
         ("propietario", "DOCUMENT_UPLOADED", resource, "Éxito"),
         ("propietario", "DOCUMENT_DOWNLOADED", resource, "Éxito"),
         ("firmante", "DOCUMENT_SIGNED", resource, "Éxito"),
-        ("lector", "ACCESS_DENIED", path + "/download", "Fallo"),
+        ("lector", "ACCESS_DENIED", path + "/download", "Denegada"),
     ):
-        expected = (actor, action, target, result)
-        assert sum(all(f"<td>{value}</td>" in row for value in expected) for row in rows) == 1
+        assert sum(row[1:] == (actor, action, target, result) for row in rows) == 1
 
 
 def test_hash_alteration_local_copy_P05(client, document):

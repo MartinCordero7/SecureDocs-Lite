@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_ui.html" import brand, icon %}
+{% block content %}
+<div class="access-layout">
+  <aside class="access-aside" aria-label="SecureDocs Lite">
+    <a class="brand" href="{{ url_for('auth.login') }}">{{ brand() }}</a>
+    <div class="access-story">
+      <span class="access-symbol">{{ icon('brand') }}</span>
+      <p class="access-headline">Gestión documental segura</p>
+      <p>Controla el acceso, protege tus archivos y comprueba sus firmas digitales desde un mismo espacio de trabajo.</p>
+      <ul class="access-features">
+        <li>{{ icon('shield') }} Autenticación multifactor</li>
+        <li>{{ icon('lock') }} Cifrado AES-256-GCM</li>
+        <li>{{ icon('signature') }} Firma digital RSA</li>
+      </ul>
+    </div>
+  </aside>
+  <div class="access-main">
+    <div class="access-card panel">
+      {{ notices() }}
+      {% block access_content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

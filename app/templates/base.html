@@ -1,35 +1,72 @@
+{% from "_ui.html" import badge, brand, icon, nav_link %}
+{% set endpoint = request.endpoint or '' %}
+{% set section = {'users': 'Usuarios', 'audit': 'Auditoría', 'crypto': 'Documentos'}.get(request.blueprint, 'Inicio') %}
+{% if endpoint in ('crypto.keys', 'crypto.public_key') %}{% set section = 'Claves de firma' %}{% endif %}
 <!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}SecureDocs Lite{% endblock %}</title>
+  <meta name="theme-color" content="#0f172a">
+  <title>{% block title %}{{ section }} · SecureDocs Lite{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <script src="{{ url_for('static', filename='interface.js') }}" defer></script>
 </head>
-<body>
-  <header class="site-header">
-    <nav class="container nav" aria-label="Principal">
-      <a class="brand" href="{{ url_for('home') }}">SecureDocs Lite</a>
-      {% if current_user.is_authenticated %}
-        <div class="nav-actions">
-          <a href="{{ url_for('crypto.index') }}">Documentos y firmas</a>
-          {% if current_user.role == 'ADMIN' %}
-            <a href="{{ url_for('users.index') }}">Usuarios</a>
-            <a href="{{ url_for('audit.index') }}">Auditoría</a>
-          {% endif %}
-          <form method="post" action="{{ url_for('auth.logout') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="button secondary" type="submit">Cerrar sesión</button>
-          </form>
-        </div>
-      {% endif %}
-    </nav>
+<body class="{{ 'workspace' if current_user.is_authenticated else 'guest' }}">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  {% if current_user.is_authenticated %}
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <a class="brand" href="{{ url_for('home') }}">{{ brand() }}</a>
+      <button class="menu-toggle" type="button" aria-controls="menu-principal" aria-expanded="true" hidden>{{ icon('menu') }} Menú</button>
+    </div>
+    <div class="sidebar-menu" id="menu-principal">
+      <nav class="side-nav" aria-label="Principal">
+        <p class="nav-label">Espacio de trabajo</p>
+        {{ nav_link(url_for('home'), 'Inicio', 'dashboard', endpoint == 'home') }}
+        {{ nav_link(url_for('crypto.index'), 'Documentos', 'folder', request.blueprint == 'crypto' and section == 'Documentos') }}
+        {% if current_user.role == 'ADMIN' %}
+          <p class="nav-label">Administración</p>
+          {{ nav_link(url_for('users.index'), 'Usuarios', 'users', request.blueprint == 'users') }}
+          {{ nav_link(url_for('audit.index'), 'Auditoría', 'audit', request.blueprint == 'audit') }}
+        {% elif current_user.role == 'MANAGER' %}
+          {{ nav_link(url_for('crypto.keys'), 'Claves de firma', 'key', section == 'Claves de firma') }}
+        {% endif %}
+      </nav>
+      <div class="sidebar-account">
+        <a class="sidebar-profile" href="{{ url_for('home', _anchor='mi-cuenta') }}">
+          <span class="avatar" aria-hidden="true">{{ current_user.username[:2] | upper }}</span>
+          <span><strong>{{ current_user.username }}</strong><small>{{ current_user.role_label }} · Mi cuenta</small></span>
+        </a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="side-link logout" type="submit">{{ icon('logout') }} Cerrar sesión</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+  <header class="topbar">
+    <span class="topbar-section">{{ section }}</span>
+    <div class="topbar-account">
+      {% if current_user.mfa_enabled %}{{ badge('MFA verificada', 'green', 'shield') }}{% endif %}
+      <a class="account-link" href="{{ url_for('home', _anchor='mi-cuenta') }}" aria-label="Ver mi cuenta, {{ current_user.username }}">
+        <span class="avatar" aria-hidden="true">{{ current_user.username[:2] | upper }}</span>
+        <span><strong>{{ current_user.username }}</strong><small>{{ current_user.role_label }} · {{ current_user.department }}</small></span>
+      </a>
+    </div>
   </header>
-  <main class="container">
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-      <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
-    {% endfor %}
+  {% endif %}
+  <main id="contenido" class="{{ 'workspace-main' if current_user.is_authenticated else 'guest-main' }}" tabindex="-1">
+    {% macro notices() %}
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div class="notice notice-{{ 'error' if category == 'error' else 'success' }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+          {{ icon('alert' if category == 'error' else 'check') }} <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    {% endmacro %}
+    {% if current_user.is_authenticated %}{{ notices() }}{% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>

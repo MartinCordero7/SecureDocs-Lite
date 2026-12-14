@@ -10,12 +10,13 @@ from app.auth.decorators import fully_authenticated, get_identity, roles_require
 from app.auth.models import Role, User
 from app.extensions import db
 from .forms import ActionForm, AssignForm, GrantReadForm, UploadForm, VerifyForm
-from .models import DocumentReadGrant, DocumentSignature, ProtectedDocument, SigningKey
+from .models import DocumentReadGrant, DocumentSignature, SigningKey
 from .services import (AccessDenied, Conflict, CryptoUnavailable, MAX_DOCUMENT_BYTES,
                        assign_signer, grant_read, read_document, require_document, require_managed_document, revoke_read,
                        rotate_key, sign_document,
                        upload_document, verify_document)
-from .policy import may_manage, may_sign, may_upload, readable_by
+from .policy import may_manage, may_sign, may_upload
+from .presentation import active_signature_key, recent_documents
 from .primitives import IntegrityError
 from .upload_policy import InvalidUpload
 
@@ -89,15 +90,10 @@ def invalid_input(error):
 @fully_authenticated
 def index():
     actor = get_identity()
-    documents = db.session.execute(
-        select(ProtectedDocument.id, ProtectedDocument.filename, ProtectedDocument.department,
-               ProtectedDocument.classification, User.username.label("owner_username"))
-        .join(User, User.id == ProtectedDocument.owner_id)
-        .where(readable_by(actor))
-        .order_by(ProtectedDocument.created_at.desc(), ProtectedDocument.id)
-        .limit(100)
-    ).all()
-    page = render_template("crypto/index.html", documents=documents, can_upload=may_upload(actor))
+    assigned_only = actor.role == Role.MANAGER and request.args.get("view") == "assigned"
+    documents = recent_documents(actor, limit=100, assigned_only=assigned_only)
+    page = render_template("crypto/index.html", documents=documents, can_upload=may_upload(actor),
+                           assigned_only=assigned_only)
     emit(Action.DOCUMENT_LISTED, "documents", actor=actor)
     return page
 
@@ -149,8 +145,11 @@ def visible_document(document_id):
 def detail(document_id):
     actor = get_identity()
     document = visible_document(str(document_id))
-    owner_username = db.session.scalar(select(User.username).where(User.id == document.owner_id))
+    names = dict(db.session.execute(select(User.id, User.username).where(
+        User.id.in_([document.owner_id, document.assigned_signer_id])
+    )).all())
     can_manage = may_manage(actor, document)
+    can_sign = may_sign(actor, document)
     assign_form = grant_form = None
     grants = []
     if can_manage:
@@ -163,11 +162,20 @@ def detail(document_id):
             .where(DocumentReadGrant.document_id == document.id)
             .order_by(User.username)
         ).all()
-    signatures = db.session.scalars(select(DocumentSignature).where(
-        DocumentSignature.document_id == document.id)).all()
+    signatures = db.session.execute(select(
+        DocumentSignature.signer_id, DocumentSignature.key_id, DocumentSignature.created_at,
+        User.username, SigningKey.fingerprint,
+    ).outerjoin(User, User.id == DocumentSignature.signer_id)
+        .outerjoin(SigningKey, SigningKey.id == DocumentSignature.key_id)
+        .where(DocumentSignature.document_id == document.id)
+        .order_by(DocumentSignature.created_at.desc(), DocumentSignature.id)).all()
+    active_key = active_signature_key(actor) if can_sign else None
     page = render_template("crypto/detail.html", document=document, signatures=signatures,
-                           owner_username=owner_username, can_manage=can_manage,
-                           can_sign=may_sign(actor, document), grants=grants,
+                           owner_username=names.get(document.owner_id),
+                           signer_username=names.get(document.assigned_signer_id),
+                           can_manage=can_manage, can_sign=can_sign, grants=grants,
+                           active_key=active_key,
+                           already_signed=bool(active_key and any(s.key_id == active_key for s in signatures)),
                            grant_form=grant_form, action_form=ActionForm(),
                            verify_form=VerifyForm(), assign_form=assign_form)
     emit(Action.DOCUMENT_VIEWED, f"documents/{document.id}", actor=get_identity())
@@ -267,8 +275,10 @@ def keys():
         emit(Action.SIGNING_KEY_CREATED, f"signing-keys/{key.id}", actor=get_identity())
         flash("Clave RSA generada. Las claves públicas anteriores se conservan para verificar firmas.", "success")
         return redirect(url_for("crypto.keys"))
-    records = db.session.scalars(select(SigningKey).where(SigningKey.user_id == get_identity().id)
-                                 .order_by(SigningKey.created_at.desc())).all()
+    records = db.session.execute(select(
+        SigningKey.id, SigningKey.fingerprint, SigningKey.active, SigningKey.created_at,
+    ).where(SigningKey.user_id == get_identity().id)
+        .order_by(SigningKey.active.desc(), SigningKey.created_at.desc(), SigningKey.id)).all()
     return render_template("crypto/keys.html", keys=records, form=form)
 
 

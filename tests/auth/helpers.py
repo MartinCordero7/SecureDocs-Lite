@@ -1,5 +1,6 @@
 import re
 from secrets import token_urlsafe
+from xml.etree import ElementTree
 
 import pyotp
 
@@ -25,6 +26,14 @@ def csrf_token(page):
     token = re.search(rb'name="csrf_token"[^>]*value="([^"]+)"', page.data)
     assert token, page.status_code
     return token[1].decode()
+
+
+def audit_rows(page):
+    for row in re.findall(r"<tr>.*?</tr>", page.text, re.DOTALL):
+        cells = ElementTree.fromstring(row).findall("td")
+        if cells:
+            yield (cells[0].findtext("time"), cells[1].text, cells[2].findtext("code"),
+                   cells[3].findtext("code"), "".join(cells[4].itertext()).strip())
 
 
 def password_login(client, username="prueba", password=PASSWORD):
