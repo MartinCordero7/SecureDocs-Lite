@@ -17,6 +17,8 @@ def create_app(test_config=None, *, audit_sink=persist_event):
     from .auth.decorators import fully_authenticated
 
     app = Flask(__name__)
+    from .crypto.request import ProtectedUploadRequest
+    app.request_class = ProtectedUploadRequest
     database = os.getenv("SECUREDOCS_DATABASE", "securedocs.sqlite3")
     if Path(database).name != database or not database or any(c in database for c in ":?\\/"):
         raise RuntimeError("SECUREDOCS_DATABASE debe ser un nombre de archivo.")
@@ -67,6 +69,10 @@ def create_app(test_config=None, *, audit_sink=persist_event):
     def limit_auth_form_size():
         if request.blueprint in {"auth", "users"}:
             request.max_content_length = 64 * 1024
+        elif request.blueprint == "crypto":
+            from .crypto.services import MAX_DOCUMENT_BYTES
+            # Must run before CSRF parses multipart uploads.
+            request.max_content_length = MAX_DOCUMENT_BYTES + 64 * 1024
 
     csrf.init_app(app)
     app.extensions["auth_dummy_hash"] = generate_password_hash(
@@ -74,6 +80,8 @@ def create_app(test_config=None, *, audit_sink=persist_event):
     )
     init_auth(app, audit_sink)
     app.register_blueprint(audit)
+    from .crypto import init_crypto
+    init_crypto(app)
 
     @app.get("/")
     @fully_authenticated

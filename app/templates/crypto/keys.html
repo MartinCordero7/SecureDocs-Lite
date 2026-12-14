@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Mis claves de firma</h1>
+  <p>Las claves RSA de 3072 bits se generan en el servidor. Tu clave privada se almacena cifrada y no se descarga.</p>
+  <p>Al generar otra clave, la anterior deja de firmar documentos nuevos. Sus firmas existentes conservan su verificación con la clave pública histórica.</p>
+  <form method="post">{{ form.hidden_tag() }}<button class="button" type="submit">Generar una nueva clave RSA</button></form>
+  <ul>{% for key in keys %}<li>
+    {{ 'Activa' if key.active else 'Retirada' }}: <span class="crypto-digest">{{ key.fingerprint }}</span>
+    <a href="{{ url_for('crypto.public_key', key_id=key.id) }}">Descargar clave pública PEM</a>
+    </li>{% else %}<li>Aún no tienes una clave RSA.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

@@ -1,0 +1,173 @@
+{
+  "generated_at": "2026-12-12T23:59:28.874748-05:00",
+  "scope": "Persona 3; datos ficticios; HTTP mediante Flask test_client, sin análisis TLS",
+  "python": "3.14.7",
+  "tests": [
+    {
+      "id": "P04",
+      "objective": "Cifrar y recuperar mediante autorización",
+      "preconditions": "Empleado activo, contraseña y TOTP válidos, clave maestra independiente",
+      "steps": [
+        "Autenticar empleado con MFA",
+        "Cargar original.txt",
+        "Inspeccionar BLOB cifrado y base SQLite",
+        "Descargar como propietario"
+      ],
+      "expected": "AES-256-GCM persistido; descarga autorizada idéntica",
+      "obtained": {
+        "document_id": "e09360cb-3790-46fa-bf59-43455e4822df",
+        "sha256_original": "381ae15e6e1c98ee0816d15fcc8a0a5bcaadeb65748d52f872bde5d6f74d32fa",
+        "plaintext_bytes": 194,
+        "ciphertext_and_tag_bytes": 210,
+        "nonce_bytes": 12,
+        "wrapped_dek_bytes": 48,
+        "ciphertext_prefix_hex": "84444787f24e433a0837465f6bcbde37534880e79ab2b06e",
+        "plaintext_present_in_database": false,
+        "download_equals_original": true
+      },
+      "status": "PASS"
+    },
+    {
+      "id": "P05",
+      "objective": "Detectar modificación por SHA-256",
+      "preconditions": "Original cifrado y copia con importe modificado de 100 a 900",
+      "steps": [
+        "Calcular SHA-256 de original y copia",
+        "Enviar copia a la verificación del documento"
+      ],
+      "expected": "Hash diferente y alerta de alteración",
+      "obtained": {
+        "sha256_original": "381ae15e6e1c98ee0816d15fcc8a0a5bcaadeb65748d52f872bde5d6f74d32fa",
+        "sha256_altered": "dda8216b012d377813cfb7f86bc8c76d61699548a27c80715326ece414f3afd2",
+        "ui_result": "NO COINCIDE: archivo alterado"
+      },
+      "status": "PASS"
+    },
+    {
+      "id": "P06",
+      "objective": "Firmar documento asignado y verificarlo",
+      "preconditions": "Gerente con MFA, asignación explícita del propietario y clave RSA generada",
+      "steps": [
+        "Asignar gerente",
+        "Autenticar gerente",
+        "Generar RSA-3072",
+        "Firmar",
+        "Verificar copia original"
+      ],
+      "expected": "Firma RSA válida y firmante tomado de la sesión",
+      "obtained": {
+        "signer_id": 2,
+        "key_id": "b737a3a3-57a1-4967-8e76-5742c65b4eb4",
+        "public_key_sha256_fingerprint": "179a6dfca01dae09a528c88e66736c4b642c0c23cf714d24029035e53bc7004c",
+        "rsa_bits": 3072,
+        "signature_bytes": 384,
+        "scheme": "RSA-PSS / MGF1-SHA256 / SHA256 / salt_length=32",
+        "private_key_stored_encrypted": true,
+        "ui_result": "VÁLIDA"
+      },
+      "status": "PASS"
+    },
+    {
+      "id": "P07",
+      "objective": "Rechazar copia alterada de documento firmado",
+      "preconditions": "Firma P06 guardada; copia local modificada",
+      "steps": [
+        "Mantener firma original",
+        "Enviar alterado.txt a la verificación"
+      ],
+      "expected": "SHA-256 no coincide y firma inválida para la copia",
+      "obtained": {
+        "ui_hash_result": "NO COINCIDE",
+        "ui_signature_result": "INVÁLIDA",
+        "verification_audit_result": "FAILURE"
+      },
+      "status": "PASS"
+    }
+  ],
+  "events": [
+    {
+      "action": "MFA_SUCCESS",
+      "actor_id": 1,
+      "resource": "users/1",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "LOGIN_SUCCESS",
+      "actor_id": 1,
+      "resource": "auth/session",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_UPLOADED",
+      "actor_id": 1,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_DOWNLOADED",
+      "actor_id": 1,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_VERIFIED",
+      "actor_id": 1,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "FAILURE",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_ASSIGNED",
+      "actor_id": 1,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "MFA_SUCCESS",
+      "actor_id": 2,
+      "resource": "users/2",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "LOGIN_SUCCESS",
+      "actor_id": 2,
+      "resource": "auth/session",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "SIGNING_KEY_CREATED",
+      "actor_id": 2,
+      "resource": "signing-keys/b737a3a3-57a1-4967-8e76-5742c65b4eb4",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_SIGNED",
+      "actor_id": 2,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_VERIFIED",
+      "actor_id": 2,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "SUCCESS",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    },
+    {
+      "action": "DOCUMENT_VERIFIED",
+      "actor_id": 2,
+      "resource": "documents/e09360cb-3790-46fa-bf59-43455e4822df",
+      "result": "FAILURE",
+      "timestamp": "2026-12-13T04:59:10+00:00"
+    }
+  ]
+}

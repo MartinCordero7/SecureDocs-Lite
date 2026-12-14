@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Resultado de verificación</h1>
+  <p>Integridad del almacenamiento: <strong>{{ 'VÁLIDA' if result.integrity_valid else 'FALLIDA: alteración o clave incorrecta' }}</strong></p>
+  {% if result.candidate_matches is not none %}
+  <p>SHA-256 de la copia local: <strong>{{ 'COINCIDE' if result.candidate_matches else 'NO COINCIDE: archivo alterado' }}</strong></p>
+  {% endif %}
+  <h2>Firmas RSA-PSS</h2>
+  <ul>{% for signature in result.signatures %}
+    <li>Firmante {{ signature.signer_id }}: <strong>{{ 'VÁLIDA' if signature.valid else 'INVÁLIDA' }}</strong>
+      <p>Huella de la clave pública: <span class="crypto-digest">{{ signature.fingerprint }}</span></p></li>
+    {% else %}<li>Documento sin firmas. Una integridad válida no acredita un firmante.</li>{% endfor %}</ul>
+  <p><a href="{{ url_for('crypto.detail', document_id=document_id) }}">Volver al documento</a></p>
+</section>
+{% endblock %}
