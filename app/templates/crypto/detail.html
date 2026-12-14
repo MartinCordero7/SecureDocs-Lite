@@ -4,6 +4,7 @@
   <h1>{{ document.filename }}</h1>
   <dl class="details">
     <dt>Identificador</dt><dd>{{ document.id }}</dd>
+    <dt>Propietario</dt><dd>{{ owner_username }}</dd>
     <dt>Departamento</dt><dd>{{ document.department }}</dd>
     <dt>Clasificación</dt><dd>{{ document.classification }}</dd>
     <dt>Tamaño original</dt><dd>{{ document.size }} bytes</dd>
@@ -13,14 +14,34 @@
     <dt>Firmas registradas</dt><dd>{{ signatures|length }}</dd>
   </dl>
   <p><a class="button" href="{{ url_for('crypto.download', document_id=document.id) }}">Descifrar y descargar</a></p>
-  {% if current_user.role == 'EMPLOYEE' %}
+  {% if can_manage %}
   <h2>Asignar firma</h2>
   <p>El gerente seleccionado obtendrá acceso a este documento para leerlo y firmarlo.</p>
   <form method="post" action="{{ url_for('crypto.assign', document_id=document.id) }}">
     {{ assign_form.hidden_tag() }} {{ assign_form.signer_id.label }} {{ assign_form.signer_id() }} {{ assign_form.submit(class='button') }}
   </form>
+  <h2>Permisos explícitos de lectura</h2>
+  <p>Permiten consultar, descargar y verificar este documento, incluso desde otro departamento. No permiten firmar ni compartirlo.</p>
+  <form method="post" action="{{ url_for('crypto.grant', document_id=document.id) }}">
+    {{ grant_form.hidden_tag() }}
+    {{ grant_form.username.label }} {{ grant_form.username(maxlength=64) }}
+    {{ grant_form.submit(class='button') }}
+  </form>
+  {% if grants %}
+  <ul>
+    {% for grant in grants %}
+      <li>
+        <form method="post" action="{{ url_for('crypto.revoke', document_id=document.id, user_id=grant.user_id) }}">
+          {{ action_form.hidden_tag() }}
+          {{ grant.username }}{% if not grant.is_active %} (inactivo){% endif %}
+          <button type="submit" class="button secondary" aria-label="Revocar permiso de {{ grant.username }}">Revocar</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>No hay permisos explícitos.</p>{% endif %}
   {% endif %}
-  {% if current_user.role == 'MANAGER' %}
+  {% if can_sign %}
   <h2>Firma digital</h2>
   <form method="post" action="{{ url_for('crypto.sign', document_id=document.id) }}">
     {{ action_form.hidden_tag() }} <button class="button" type="submit">Firmar con mi clave RSA</button>

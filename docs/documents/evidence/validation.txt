@@ -1,0 +1,24 @@
+SecureDocs Lite | Evidencia reproducible de Persona 2
+Fecha: 2026-12-13 (Ecuador)
+Entorno: Python 3.13.5, pytest 9.0.3, dependencias verificadas con hashes. Solo datos ficticios.
+
+Línea base eedb3d6: 99 pruebas aprobadas (verificación previa).
+Fase 3: 123 aprobadas (24 nuevas).
+Fase 4: 35 pruebas focalizadas; 134 passed in 28.78s.
+Fase 5: 3 pruebas focalizadas; 136 passed in 25.51s.
+Fase 6: 3 pruebas focalizadas; 139 passed in 39.46s.
+Fase 7: 3 pruebas oficiales focalizadas; 142 passed in 41.00s.
+Fase 8: 3 pruebas oficiales repetidas; 142 passed in 31.49s.
+
+Comando focalizado: python -m pytest -v -p no:cacheprovider tests/crypto/test_persona2_acceptance.py
+tests/crypto/test_persona2_acceptance.py::test_P04_authenticated_upload_persists_ciphertext_and_authorized_user_recovers_file PASSED [ 33%]
+tests/crypto/test_persona2_acceptance.py::test_P08_direct_operations_denied_by_default_including_administrator PASSED [ 66%]
+tests/crypto/test_persona2_acceptance.py::test_P09_department_rule_and_explicit_exception PASSED [100%]
+
+Comando completo: python -m pytest -q -p no:cacheprovider
+........................................................................ [ 50%]
+......................................................................   [100%]
+142 passed in 31.49s
+
+Prueba adicional de arranque (no equivale a una captura P10):
+Flask init-db: correcto. GET /auth/login por HTTPS local: HTTP 200 (certificado de prueba validado).

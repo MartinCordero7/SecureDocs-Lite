@@ -1,4 +1,4 @@
-"""Crypto persistence and a small document bridge until Persona 2 is integrated."""
+"""Shared persistence for encrypted documents, explicit read grants and signatures."""
 from uuid import uuid4
 
 from app.auth.storage import now
@@ -29,6 +29,18 @@ class ProtectedDocument(db.Model):
     wrap_nonce = db.Column(db.LargeBinary, nullable=False)
     wrapped_key = db.Column(db.LargeBinary, nullable=False)
     assigned_signer_id = db.Column(db.ForeignKey("users.id"), index=True)
+    created_at = db.Column(db.BigInteger, nullable=False, default=now)
+
+
+class DocumentReadGrant(db.Model):
+    """An explicit read permission consumed by the shared document policy."""
+
+    __tablename__ = "document_read_grants"
+
+    document_id = db.Column(db.ForeignKey("crypto_documents.id", ondelete="CASCADE"),
+                            primary_key=True)
+    user_id = db.Column(db.ForeignKey("users.id"), primary_key=True, index=True)
+    granted_by_id = db.Column(db.ForeignKey("users.id"), nullable=False)
     created_at = db.Column(db.BigInteger, nullable=False, default=now)
 
 

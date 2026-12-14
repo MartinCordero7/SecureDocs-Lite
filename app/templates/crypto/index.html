@@ -4,13 +4,26 @@
 <section class="card">
   <h1>Protección documental</h1>
   <p>Cifra documentos ficticios, comprueba su integridad y verifica sus firmas digitales.</p>
-  {% if current_user.role == 'EMPLOYEE' %}<p><a class="button" href="{{ url_for('crypto.upload') }}">Cargar documento TXT</a></p>{% endif %}
+  {% if can_upload %}<p><a class="button" href="{{ url_for('crypto.upload') }}">Cargar documento</a></p>{% endif %}
   {% if current_user.role == 'MANAGER' %}<p><a class="button" href="{{ url_for('crypto.keys') }}">Mis claves de firma</a></p>{% endif %}
   {% if current_user.role == 'ADMIN' %}<p>El rol administrador no concede acceso automático al contenido documental.</p>{% endif %}
   <h2>Documentos autorizados</h2>
   <p>Se muestran hasta 100 documentos recientes.</p>
-  <ul>{% for document in documents %}
-    <li><a href="{{ url_for('crypto.detail', document_id=document.id) }}">{{ document.filename }}</a> — {{ document.classification }}</li>
-    {% else %}<li>No tienes documentos autorizados.</li>{% endfor %}</ul>
+  {% if documents %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Documentos autorizados">
+    <table>
+      <thead><tr><th scope="col">Documento</th><th scope="col">Propietario</th>
+        <th scope="col">Departamento</th><th scope="col">Clasificación</th></tr></thead>
+      <tbody>
+        {% for document in documents %}
+        <tr>
+          <td><a href="{{ url_for('crypto.detail', document_id=document.id) }}">{{ document.filename }}</a></td>
+          <td>{{ document.owner_username }}</td><td>{{ document.department }}</td><td>{{ document.classification }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p>No tienes documentos autorizados.</p>{% endif %}
 </section>
 {% endblock %}

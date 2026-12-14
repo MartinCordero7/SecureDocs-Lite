@@ -1,12 +1,12 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired
-from wtforms import SelectField, SubmitField
+from wtforms import SelectField, StringField, SubmitField
 from wtforms.fields.choices import SelectChoice
-from wtforms.validators import DataRequired
+from wtforms.validators import DataRequired, Length
 
 
 class UploadForm(FlaskForm):
-    file = FileField("Documento TXT ficticio (máximo 10 MiB)", validators=[FileRequired()])
+    file = FileField("Documento ficticio", validators=[FileRequired()])
     classification = SelectField("Clasificación", choices=[SelectChoice("INTERNO", "Interno"),
                                                             SelectChoice("CONFIDENCIAL", "Confidencial")],
                                   validators=[DataRequired()])
@@ -26,3 +26,9 @@ class ActionForm(FlaskForm):
 class VerifyForm(FlaskForm):
     file = FileField("Copia local opcional para comparar y verificar")
     submit = SubmitField("Verificar integridad y firmas")
+
+
+class GrantReadForm(FlaskForm):
+    username = StringField("Usuario autorizado a leer",
+                           validators=[DataRequired(), Length(min=3, max=64)])
+    submit = SubmitField("Conceder lectura")
